@@ -313,43 +313,24 @@ async function addEmployee(event) {
 }
 
 // ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
-// الأعمدة من 7 لـ 9 هي إعدادات الشركة، والعاشر بونص الموظف اليدوي
 function exportEmployeesCSV() {
   const headers = [
-    "id",
     "full_name",
     "base_salary",
     "total_annual_days",
     "used_days",
-    "permission_hours",
-    "bonus_min_remaining_days",
-    "warning_limit_days",
-    "hours_per_leave_day",
-    "manual_bonus"
+    "permission_hours"
   ];
 
-  const bonusMin = numOr(companySettings.bonus_min_remaining_days, 5);
-  const warningLimit = numOr(companySettings.warning_limit_days, 15);
-  const hoursPerDay = numOr(companySettings.hours_per_leave_day, 8);
-
   const rows = employeesList.map((emp) => [
-    String(emp.id ?? ""),
     `"${protectCsvText(emp.full_name).replace(/"/g, '""')}"`,
     Number(emp.base_salary ?? 0),
     Number(emp.total_annual_days ?? 0),
     Number(emp.used_days ?? 0),
-    Number(emp.permission_hours ?? 0),
-    bonusMin,
-    warningLimit,
-    hoursPerDay,
-    Number(emp.manual_bonus ?? 0)
+    Number(emp.permission_hours ?? 0)
   ].join(","));
 
-  // إضافة سطر فاضي فعلي بين كل صف والتاني عشان يبان في Excel
-  const spacedRows = rows.flatMap((row, index) =>
-    index < rows.length - 1 ? [row, ",,,,, "] : [row]
-  );
-  const csvContent = [headers.join(","), ...spacedRows].join("\r\n");
+  const csvContent = [headers.join(","), ...rows].join("\r\n");
 
   // BOM عشان Excel يعرض العربي صح
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
