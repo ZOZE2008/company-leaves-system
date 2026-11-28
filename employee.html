@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -6,86 +5,156 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>صفحة الموظف</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        .emp-page { padding-top: 24px; padding-bottom: 24px; }
+        .emp-page .card { margin-bottom: 24px; }
+        .emp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+        .info-box {
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .info-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            color: var(--text-secondary, #64748b);
+        }
+        .info-value {
+            display: block;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+        .info-wide { grid-column: 1 / -1; }
+        .emp-list { list-style: none; margin: 0; padding: 0; }
+        .emp-list li { padding: 12px 4px; border-bottom: 1px solid #e5e7eb; }
+        .emp-list li:last-child { border-bottom: 0; }
+        .emp-list li.read { opacity: 0.65; }
+        .emp-list button {
+            margin-inline-start: 12px;
+            padding: 6px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: #e0f2fe;
+            color: #0369a1;
+            cursor: pointer;
+        }
+    </style>
 </head>
 
 <body>
 
-    <main class="employee-dashboard">
+    <main class="container emp-page">
 
-        <h1>صفحة الموظف</h1>
+        <!-- رأس الصفحة -->
+        <div class="card">
+            <div class="section-header emp-header">
+                <div>
+                    <h1 class="site-title">صفحة الموظف</h1>
+                    <p style="color: var(--text-secondary);">بياناتك، رصيد إجازاتك، وراتبك</p>
+                </div>
+                <button type="button" id="logoutBtn" class="btn btn-reject">تسجيل الخروج</button>
+            </div>
+        </div>
 
         <!-- بيانات الموظف -->
-        <section id="employee-card">
-            <h2>بطاقة الموظف</h2>
-
-            <p>
-                اسم الموظف:
-                <span id="employee-name">جاري التحميل...</span>
-            </p>
-
-            <p>
-                البريد الإلكتروني:
-                <span id="employee-email">...</span>
-            </p>
-
-            <p>
-                الراتب الأساسي:
-                <span id="base-salary">...</span>
-            </p>
+        <section id="employee-card" class="card">
+            <div class="section-header">
+                <h2 class="section-title">بطاقة الموظف</h2>
+            </div>
+            <div class="info-grid">
+                <div class="info-box">
+                    <span class="info-label">اسم الموظف</span>
+                    <span id="employee-name" class="info-value">جاري التحميل...</span>
+                </div>
+                <div class="info-box">
+                    <span class="info-label">البريد الإلكتروني</span>
+                    <span id="employee-email" class="info-value">...</span>
+                </div>
+                <div class="info-box">
+                    <span class="info-label">الراتب الأساسي</span>
+                    <span id="base-salary" class="info-value">...</span>
+                </div>
+            </div>
         </section>
 
         <!-- ملخص الموظف -->
-        <section id="summary-box">
-            <h2>ملخص البيانات</h2>
-
-            <p>
-                الرصيد المتبقي:
-                <span id="remaining-balance">...</span>
-            </p>
-
-            <p>
-                ساعات الأذونات المسجلة:
-                <span id="permission-hours">...</span>
-            </p>
-
-            <p>
-                حالة البونص:
-                <span id="bonus-status">...</span>
-            </p>
-
-            <p>
-                صافي الراتب المتوقع:
-                <span id="net-salary">...</span>
-            </p>
-
-            <p>
-                حالة السنة:
-                <span id="year-end-forecast">...</span>
-            </p>
+        <section id="summary-box" class="card">
+            <div class="section-header">
+                <h2 class="section-title">ملخص البيانات</h2>
+            </div>
+            <div class="info-grid">
+                <div class="info-box">
+                    <span class="info-label">الرصيد المتبقي</span>
+                    <span id="remaining-balance" class="info-value">...</span>
+                </div>
+                <div class="info-box">
+                    <span class="info-label">ساعات الأذونات المسجلة</span>
+                    <span id="permission-hours" class="info-value">...</span>
+                </div>
+                <div class="info-box">
+                    <span class="info-label">صافي الراتب المتوقع</span>
+                    <span id="net-salary" class="info-value">...</span>
+                </div>
+                <div class="info-box info-wide">
+                    <span class="info-label">حالة البونص</span>
+                    <span id="bonus-status" class="info-value">...</span>
+                </div>
+                <div class="info-box info-wide">
+                    <span class="info-label">حالة السنة</span>
+                    <span id="year-end-forecast" class="info-value">...</span>
+                </div>
+            </div>
         </section>
 
         <!-- سجل الإجازات -->
-        <section id="leaves-box">
-            <h2>سجل الإجازات</h2>
-
-            <ul id="leaves-history">
+        <section id="leaves-box" class="card">
+            <div class="section-header">
+                <h2 class="section-title">سجل الإجازات</h2>
+            </div>
+            <ul id="leaves-history" class="emp-list">
                 <li>جاري تحميل سجل الإجازات...</li>
             </ul>
         </section>
 
         <!-- التنبيهات -->
-        <section id="notifications-box">
-            <h2>🔔 التنبيهات</h2>
-
-            <ul id="notifications-list">
+        <section id="notifications-box" class="card">
+            <div class="section-header">
+                <h2 class="section-title">🔔 التنبيهات</h2>
+            </div>
+            <ul id="notifications-list" class="emp-list">
                 <li>جاري تحميل التنبيهات...</li>
             </ul>
         </section>
 
     </main>
 
-    <!-- ربط ملف JavaScript -->
+    <!-- ربط ملفات JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
     <script type="module" src="./employee.js"></script>
+    <script>
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) {
+                alert("تعذر تسجيل الخروج: " + error.message);
+                return;
+            }
+            window.location.href = "login.html";
+        });
+    </script>
 
 </body>
 </html>

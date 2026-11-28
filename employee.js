@@ -4,6 +4,7 @@ const sb =
         : window.supabaseClient;
 
 let currentEmployeeId = null;
+let usageWarning = ""; // تحذير حد الإجازات، بيظهر في التنبيهات
 
 document.addEventListener("DOMContentLoaded", async () => {
     const balanceEl = document.getElementById("remaining-balance");
@@ -102,9 +103,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             const bonusMin =
                 Number(settings.bonus_min_remaining_days);
 
-            const bonusAmount =
-                Number(settings.bonus_amount);
-
             const extraDays = Math.floor(
                 permissionHours / hoursPerDay
             );
@@ -115,26 +113,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const dailyRate = baseSalary / 30;
 
-            let bonus = 0;
+            const bonus = Number(emp.manual_bonus) || 0;
             let deduction = 0;
-            let status = "";
+            let status = "غير مؤهل للبونص حالياً";
+
+            const eligible = effectiveRemaining > bonusMin;
 
             if (effectiveRemaining < 0) {
                 deduction = Math.abs(effectiveRemaining) * dailyRate;
-                status = "تجاوز الرصيد - خصم مالي";
-            } else if (effectiveRemaining > bonusMin) {
-                bonus = bonusAmount;
-                status = "مستحق للبونص - الأيام المتبقية: " + effectiveRemaining;
-            } else if (effectiveUsed >= warningLimit) {
-                status = "تحذير: تجاوز حد التنبيه";
-            } else {
-                status = "طبيعي";
+            }
+
+            if (eligible) {
+                status = "مؤهل للبونص - الأيام المتبقية: " + effectiveRemaining;
+            }
+
+            if (effectiveRemaining < 0) {
+                usageWarning = "تنبيه: تجاوزت رصيد الإجازات، وسيتم خصم مالي";
+            } else if (!eligible && effectiveUsed >= warningLimit) {
+                usageWarning = "تنبيه: وصلت إلى " + effectiveUsed +
+                    " أيام إجازة (حد التنبيه: " + warningLimit + " أيام)";
             }
 
             const netSalary = baseSalary + bonus - deduction;
 
             if (bonusEl) {
-                bonusEl.textContent = status;
+                bonusEl.textContent = bonus > 0
+                    ? status + " | البونص المضاف: " + bonus.toFixed(2) + " جنيه"
+                    : status;
             }
 
             const netEl = document.getElementById("net-salary");
@@ -177,7 +182,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                         (leave.start_date || "-") +
                         " - " +
                         (leave.days_count || 0) +
-                        " أيام";
+                        " أيام - " +
+                        ({ pending: "قيد الانتظار", approved: "مقبولة", rejected: "مرفوضة" }[leave.status] || "-");
 
                     leavesEl.appendChild(item);
                 });
@@ -221,8 +227,19 @@ async function loadNotifications(employeeId) {
         return;
     }
 
+    // لو مفيش تنبيه غير مقروء من القاعدة، اعرض تحذير الرصيد الحالي
+    const hasUnread = (notifications || []).some(n => !n.is_read);
+
+    if (usageWarning && !hasUnread) {
+        const warningItem = document.createElement("li");
+        warningItem.textContent = "⚠️ " + usageWarning;
+        notifEl.appendChild(warningItem);
+    }
+
     if (!notifications || notifications.length === 0) {
-        notifEl.textContent = "لا توجد تنبيهات حالياً";
+        if (!usageWarning) {
+            notifEl.textContent = "لا توجد تنبيهات حالياً";
+        }
         return;
     }
 

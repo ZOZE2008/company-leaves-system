@@ -13,12 +13,12 @@ struct Employee {
     int totalAnnualDays;
     int usedDays;
     int permissionHours;
+    double manualBonus = 0.0;
 };
 
 // Company settings: entered by the manager on the website and exported in the CSV
 struct Settings {
     int bonusMinRemainingDays = 5;
-    double bonusAmount = 1000.0;
     int warningLimitDays = 15;
     int hoursPerLeaveDay = 8;
 };
@@ -50,11 +50,11 @@ int main() {
             getline(ss, item, ','); emp.usedDays = stoi(item);
             getline(ss, item, ','); emp.permissionHours = stoi(item);
 
-            // Columns 7-10: company settings (same value on every row)
+            // Columns 7-9: company settings, column 10: bonus set by the manager
             if (getline(ss, item, ',') && !item.empty()) settings.bonusMinRemainingDays = stoi(item);
-            if (getline(ss, item, ',') && !item.empty()) settings.bonusAmount = stod(item);
             if (getline(ss, item, ',') && !item.empty()) settings.warningLimitDays = stoi(item);
             if (getline(ss, item, ',') && !item.empty()) settings.hoursPerLeaveDay = stoi(item);
+            if (getline(ss, item, ',') && !item.empty() && item != "\r") emp.manualBonus = stod(item);
 
             employees.push_back(emp);
         } catch (const exception&) {
@@ -81,7 +81,7 @@ int main() {
         int remaining = emp.totalAnnualDays - effectiveUsed;
         double dailyRate = emp.baseSalary / 30.0;
 
-        double bonus = 0.0, deduction = 0.0;
+        double bonus = emp.manualBonus, deduction = 0.0;
         string status;
 
         if (remaining < 0) {
@@ -89,8 +89,7 @@ int main() {
             status = "Deduction (exceeded balance)";
             warningCount++;
         } else if (remaining > settings.bonusMinRemainingDays) {
-            bonus = settings.bonusAmount;
-            status = "Bonus";
+            status = "Bonus eligible";
             bonusWinners++;
         } else if (effectiveUsed >= settings.warningLimitDays) {
             status = "Warning (high usage)";
@@ -109,7 +108,7 @@ int main() {
     reportFile.close();
 
     cout << "Processed " << employees.size() << " employees." << endl;
-    cout << "Total payroll: " << totalPayroll << " | Bonus: " << bonusWinners
+    cout << "Total payroll: " << totalPayroll << " | Bonus eligible: " << bonusWinners
          << " | Warnings/Deductions: " << warningCount << endl;
     cout << "Report saved to payroll_report.csv" << endl;
     return 0;

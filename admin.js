@@ -6,12 +6,11 @@
 const db = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
 
 // لو عندك صفحة login.html فعّل الخيار ده (true) عشان يحوّل غير المسجلين
-const REQUIRE_LOGIN = false;
+const REQUIRE_LOGIN = true;
 const LOGIN_PAGE = "login.html";
 
 let employeesList = [];
 let companySettings = {
-  bonus_amount: 1000,
   bonus_min_remaining_days: 5,
   warning_limit_days: 15,
   hours_per_leave_day: 8
@@ -57,9 +56,15 @@ async function loadAdminDashboard() {
     }
   }
 
+  // بداية سنة جديدة: القاعدة بتتأكد إنها بتتنفذ مرة واحدة بس في السنة
+  const { error: yearError } = await db.rpc("start_new_year_if_due");
+  if (yearError) {
+    console.error("خطأ في فحص السنة الجديدة:", yearError.message);
+  }
+
   const { data: settingsData, error: settingsError } = await db
     .from("company_settings")
-    .select("bonus_amount, bonus_min_remaining_days, warning_limit_days, updated_at, hours_per_leave_day")
+    .select("bonus_min_remaining_days, warning_limit_days, updated_at, hours_per_leave_day")
     .eq("id", 1)
     .single();
 
@@ -71,7 +76,7 @@ async function loadAdminDashboard() {
 
   const { data: empData, error: empError } = await db
     .from("employees")
-    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours")
+    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus")
     .order("id", { ascending: true });
 
   if (empError) {
@@ -81,6 +86,7 @@ async function loadAdminDashboard() {
 
   employeesList = empData || [];
   fillSettingsForm();
+  fillBonusOptions();
   renderEmployeesTable();
 }
 
@@ -88,7 +94,6 @@ async function loadAdminDashboard() {
 function fillSettingsForm() {
   const totalEl = document.getElementById("setting_total_days");
   const minEl = document.getElementById("setting_bonus_min");
-  const amountEl = document.getElementById("setting_bonus_amount");
   const addFormTotal = document.getElementById("total_annual_days");
 
   // الرصيد الكلي: ناخده من أول موظف (لأنه متطبق على الكل)
@@ -98,7 +103,6 @@ function fillSettingsForm() {
 
   if (totalEl) totalEl.value = currentTotal;
   if (minEl) minEl.value = numOr(companySettings.bonus_min_remaining_days, 5);
-  if (amountEl) amountEl.value = numOr(companySettings.bonus_amount, 1000);
   if (addFormTotal) addFormTotal.value = currentTotal;
 }
 
@@ -107,9 +111,8 @@ async function saveCompanySettings(event) {
 
   const totalDays = Number(document.getElementById("setting_total_days").value);
   const bonusMin = Number(document.getElementById("setting_bonus_min").value);
-  const bonusAmount = Number(document.getElementById("setting_bonus_amount").value);
 
-  if ([totalDays, bonusMin, bonusAmount].some((n) => Number.isNaN(n) || n < 0)) {
+  if ([totalDays, bonusMin].some((n) => Number.isNaN(n) || n < 0)) {
     alert("يرجى إدخال أرقام صحيحة (صفر أو أكثر)");
     return;
   }
@@ -118,13 +121,10 @@ async function saveCompanySettings(event) {
     return;
   }
 
-  // 1) حفظ حد البونص ومبلغه
+  // 1) حفظ حد البونص
   const { error: settingsError } = await db
     .from("company_settings")
-    .update({
-      bonus_min_remaining_days: bonusMin,
-      bonus_amount: bonusAmount
-    })
+    .update({ bonus_min_remaining_days: bonusMin })
     .eq("id", 1);
 
   if (settingsError) {
@@ -157,7 +157,6 @@ function calculateEmployeeStats(emp) {
   const hoursPerLeaveDay = numOr(companySettings.hours_per_leave_day, 8) || 8;
   const warningLimitDays = numOr(companySettings.warning_limit_days, 15);
   const bonusMinRemainingDays = numOr(companySettings.bonus_min_remaining_days, 5);
-  const bonusAmount = numOr(companySettings.bonus_amount, 0);
 
   // الأذونات تتحول لأيام وتتحسب مع المستهلك
   const extraDays = Math.floor(permissionHours / hoursPerLeaveDay);
@@ -166,7 +165,7 @@ function calculateEmployeeStats(emp) {
   const dailyRate = baseSalary / 30;
 
   let deduction = 0;
-  let bonus = 0;
+  const bonus = Number(emp.manual_bonus) || 0; // المدير هو اللي بيحدده
   const badges = [];
 
   // خصم لو الرصيد الفعلي بالسالب
@@ -181,16 +180,15 @@ function calculateEmployeeStats(emp) {
     badges.push("تجاوز حد التنبيه");
   }
 
-  // البونص: لو الأيام اللي سايبها (المتبقية) أكتر من حد البونص اللي حدده المدير
+  // شارة للمدير بس، من غير إضافة أي مبلغ تلقائي
   if (bonusEligible) {
-    bonus = bonusAmount;
     badges.push(`مؤهل للبونص (المتبقي ${effectiveRemainingDays} يوم)`);
   }
 
   const yearProgress = totalAnnualDays > 0
     ? Math.min(100, Math.round((effectiveUsedDays / totalAnnualDays) * 100))
     : 0;
-  badges.push(`إكمال السنة: ${yearProgress}%`);
+  badges.push(`استهلاك الإجازات: ${yearProgress}%`);
 
   const netSalary = baseSalary + bonus - deduction;
 
@@ -229,6 +227,46 @@ function renderEmployeesTable() {
     `;
     tbody.appendChild(tr);
   });
+}
+
+// ---------- بونص الموظف (يدوي) ----------
+function fillBonusOptions() {
+  const select = document.getElementById("bonus_employee");
+  if (!select) return;
+  select.replaceChildren(new Option("اختر الموظف", ""));
+  employeesList.forEach((emp) => {
+    const current = Number(emp.manual_bonus) || 0;
+    select.add(new Option(`${emp.full_name} (البونص الحالي: ${current})`, emp.id));
+  });
+}
+
+async function saveBonus(event) {
+  event.preventDefault();
+
+  const employeeId = document.getElementById("bonus_employee").value;
+  const rawValue = document.getElementById("bonus_value").value;
+  const value = Number(rawValue);
+
+  if (!employeeId || rawValue === "" || !Number.isFinite(value) || value < 0) {
+    alert("اختر الموظف واكتب مبلغ صحيح (صفر لإلغاء البونص)");
+    return;
+  }
+
+  // القيمة الجديدة بتستبدل القديمة
+  const { data, error } = await db
+    .from("employees")
+    .update({ manual_bonus: value })
+    .eq("id", employeeId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
+    alert("تعذر حفظ البونص: " + (error ? error.message : "ليس لديك صلاحية"));
+    return;
+  }
+
+  alert("تم حفظ البونص");
+  event.target.reset();
+  await loadAdminDashboard();
 }
 
 // ---------- الخطوة 3أ: إضافة موظف جديد ----------
@@ -275,7 +313,7 @@ async function addEmployee(event) {
 }
 
 // ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
-// الأعمدة من 7 لـ 10 هي إعدادات الشركة (نفس القيمة في كل الصفوف)
+// الأعمدة من 7 لـ 9 هي إعدادات الشركة، والعاشر بونص الموظف اليدوي
 function exportEmployeesCSV() {
   const headers = [
     "id",
@@ -285,13 +323,12 @@ function exportEmployeesCSV() {
     "used_days",
     "permission_hours",
     "bonus_min_remaining_days",
-    "bonus_amount",
     "warning_limit_days",
-    "hours_per_leave_day"
+    "hours_per_leave_day",
+    "manual_bonus"
   ];
 
   const bonusMin = numOr(companySettings.bonus_min_remaining_days, 5);
-  const bonusAmount = numOr(companySettings.bonus_amount, 0);
   const warningLimit = numOr(companySettings.warning_limit_days, 15);
   const hoursPerDay = numOr(companySettings.hours_per_leave_day, 8);
 
@@ -303,9 +340,9 @@ function exportEmployeesCSV() {
     Number(emp.used_days ?? 0),
     Number(emp.permission_hours ?? 0),
     bonusMin,
-    bonusAmount,
     warningLimit,
-    hoursPerDay
+    hoursPerDay,
+    Number(emp.manual_bonus ?? 0)
   ].join(","));
 
   // إضافة سطر فاضي فعلي بين كل صف والتاني عشان يبان في Excel
@@ -334,6 +371,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const settingsForm = document.getElementById("companySettingsForm");
   if (settingsForm) settingsForm.addEventListener("submit", saveCompanySettings);
+
+  const bonusForm = document.getElementById("bonusForm");
+  if (bonusForm) bonusForm.addEventListener("submit", saveBonus);
 
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);
