@@ -143,7 +143,7 @@
   }
 
   async function logout() {
-    const { error } = await db.auth.signOut();
+    const { error } = await supabaseClient.auth.signOut();
     if (error) {
       alert("تعذر تسجيل الخروج: " + error.message);
       return;
@@ -155,7 +155,7 @@
     logoutBtn.addEventListener("click", logout);
     form.addEventListener("submit", addLeave);
 
-    const { data: { session } } = await db.auth.getSession();
+    const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) return; // admin.js بيحوّل لصفحة الدخول
 
     await loadEmployeeOptions();

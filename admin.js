@@ -659,8 +659,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("addEmployeeForm");
   if (form) form.addEventListener("submit", addEmployee);
 
-  const settingsForm = document.getElementById("companySettingsForm");
-  if (settingsForm) settingsForm.addEventListener("submit", saveCompanySettings);
+ 
 
   const bonusForm = document.getElementById("bonusForm");
   if (bonusForm) bonusForm.addEventListener("submit", saveBonus);
