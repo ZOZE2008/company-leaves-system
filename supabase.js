@@ -1,13 +1,4 @@
-
-import { createClient } from
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
 const supabaseUrl = 'https://jlardcellqgkpamfmhje.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpsYXJkY2VsbHFna3BhbWZtaGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyNzU3OTksImV4cCI6MjExMDg1MTc5OX0.EuuIEi0-w4U6g9W2T3PwI9uXL7rkqyEhE7EOshoB6q8';
 
-const supabaseKey = 'sb_publishable_IZzmHH8Raf_qsO_bNkFeRw_Zeb_y52K';
-
-export const supabaseClient = createClient(
-    supabaseUrl,
-    supabaseKey
-);
-
+const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
