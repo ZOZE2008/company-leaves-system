@@ -15,8 +15,32 @@
         <h1 class="site-title">لوحة تحكم المدير</h1>
         <p style="color: var(--text-secondary);">إدارة الموظفين، الأرصدة، الرواتب، وتصدير CSV</p>
       </div>
-      <button type="button" id="exportCsvBtn" class="btn btn-approve">تصدير بيانات الرواتب (CSV)</button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="exportCsvBtn" class="btn btn-approve">تصدير بيانات الرواتب (CSV)</button>
+        <button type="button" id="logoutBtn" class="btn btn-reject">تسجيل الخروج</button>
+      </div>
     </div>
+  </div>
+
+  <!-- إعدادات الشركة (المدير بيحددها) -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">إعدادات الشركة</h2>
+      <p style="color: var(--text-secondary);">تُطبَّق هذه القيم على جميع الموظفين، ويقرؤها الموقع وبرنامج C++ من هنا.</p>
+    </div>
+    <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="setting_total_days">الحد الأقصى لأيام الإجازة (لكل الموظفين)</label>
+        <input type="number" id="setting_total_days" value="21" min="0" required />
+      </div>
+      <div>
+        <label for="setting_bonus_min">حد البونص: إذا زادت الأيام المتبقية للموظف عن هذا الرقم يظهر بجانبه «مؤهل للبونص»</label>
+        <input type="number" id="setting_bonus_min" value="5" min="0" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ الإعدادات</button>
+      </div>
+    </form>
   </div>
 
   <!-- فورم إضافة موظف جديد -->
@@ -84,7 +108,56 @@
     </div>
   </div>
 
-  <!-- جدول طلبات الإجازات المعلقة (الموجود مسبقاً) -->
+  <!-- بونص موظف (يدوي) -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">إضافة بونص لموظف</h2>
+      <p style="color: var(--text-secondary);">المبلغ الجديد يستبدل القديم. اكتب صفر للإلغاء. يتصفّر تلقائياً مع السنة الجديدة.</p>
+    </div>
+    <form id="bonusForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="bonus_employee">الموظف</label>
+        <select id="bonus_employee" required></select>
+      </div>
+      <div>
+        <label for="bonus_value">مبلغ البونص</label>
+        <input type="number" id="bonus_value" min="0" step="0.01" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ البونص</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- تسجيل إجازة لموظف -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">تسجيل إجازة لموظف</h2>
+    </div>
+    <form id="addLeaveForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="leave_employee">الموظف</label>
+        <select id="leave_employee" required></select>
+      </div>
+      <div>
+        <label for="leave_reason">النوع</label>
+        <input type="text" id="leave_reason" value="إجازة سنوية" required />
+      </div>
+      <div>
+        <label for="leave_start">تاريخ البداية</label>
+        <input type="date" id="leave_start" required />
+      </div>
+      <div>
+        <label for="leave_days">عدد الأيام</label>
+        <input type="number" id="leave_days" min="1" step="1" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">تسجيل الطلب</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- جدول طلبات الإجازات المعلقة -->
   <div class="card">
     <div class="section-header">
       <h2 class="section-title">طلبات الإجازات المعلقة</h2>
@@ -100,17 +173,8 @@
             <th>الإجراءات</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td>أحمد علي</td>
-            <td>إجازة سنوية</td>
-            <td>5 أيام</td>
-            <td><span class="status-badge status-yellow">قيد الانتظار</span></td>
-            <td class="actions-cell">
-              <button class="btn btn-sm btn-approve" onclick="alert('تم قبول الطلب')">قبول</button>
-              <button class="btn btn-sm btn-reject" onclick="alert('تم رفض الطلب')">رفض</button>
-            </td>
-          </tr>
+        <tbody id="leavesTableBody">
+          <!-- يتم ملء الطلبات من leaves.js -->
         </tbody>
       </table>
     </div>
@@ -410,5 +474,6 @@
       setTimeout(bindLeaveActionButtons, 500);
     });
   </script>
+<script src="leaves.js"></script>
 </body>
 </html>

@@ -1,15 +1,16 @@
 // =====================================================
-// admin.js  (النسخة المعدّلة الكاملة)
+// admin.js
 // يعتمد على supabase.js اللي بيعرّف المتغير supabaseClient
 // =====================================================
 
+const db = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
+
 // لو عندك صفحة login.html فعّل الخيار ده (true) عشان يحوّل غير المسجلين
-const REQUIRE_LOGIN = false;
+const REQUIRE_LOGIN = true;
 const LOGIN_PAGE = "login.html";
 
 let employeesList = [];
 let companySettings = {
-  bonus_amount: 1000,
   bonus_min_remaining_days: 5,
   warning_limit_days: 15,
   hours_per_leave_day: 8
@@ -33,22 +34,39 @@ function protectCsvText(value) {
   return /^[=+\-@]/.test(text) ? "'" + text : text;
 }
 
+// رقم مع قيمة افتراضية (بيقبل 0 كقيمة صحيحة، عكس || )
+function numOr(value, fallback) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const n = Number(value);
+  return Number.isNaN(n) ? fallback : n;
+}
+
 // ---------- الخطوة 1: جلب البيانات ----------
 async function loadAdminDashboard() {
+  if (!db) {
+    console.error("لم يتم العثور على supabaseClient. تأكد من تحميل supabase.js قبل admin.js");
+    return;
+  }
+
   if (REQUIRE_LOGIN) {
-    const { data: { session } } = await supabaseClient.auth.getSession();
+    const { data: { session } } = await db.auth.getSession();
     if (!session) {
       window.location.href = LOGIN_PAGE;
       return;
     }
   }
 
-  const { data: settingsData, error: settingsError } = await supabaseClient
+  // بداية سنة جديدة: القاعدة بتتأكد إنها بتتنفذ مرة واحدة بس في السنة
+  const { error: yearError } = await db.rpc("start_new_year_if_due");
+  if (yearError) {
+    console.error("خطأ في فحص السنة الجديدة:", yearError.message);
+  }
+
+  const { data: settingsData, error: settingsError } = await db
     .from("company_settings")
     .select("bonus_amount, bonus_min_remaining_days, warning_limit_days, updated_at, hours_per_leave_day")
-   .order("id", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .eq("id", 1)
+    .single();
 
   if (settingsError) {
     console.error("خطأ في جلب company_settings:", settingsError.message);
@@ -56,9 +74,9 @@ async function loadAdminDashboard() {
     companySettings = { ...companySettings, ...settingsData };
   }
 
-  const { data: empData, error: empError } = await supabaseClient
+  const { data: empData, error: empError } = await db
     .from("employees")
-    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours")
+    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus")
     .order("id", { ascending: true });
 
   if (empError) {
@@ -67,7 +85,66 @@ async function loadAdminDashboard() {
   }
 
   employeesList = empData || [];
+  fillSettingsForm();
+  fillBonusOptions();
   renderEmployeesTable();
+}
+
+// ---------- إعدادات الشركة (المدير) ----------
+function fillSettingsForm() {
+  const totalEl = document.getElementById("setting_total_days");
+  const minEl = document.getElementById("setting_bonus_min");
+  const addFormTotal = document.getElementById("total_annual_days");
+
+  // الرصيد الكلي: ناخده من أول موظف (لأنه متطبق على الكل)
+  const currentTotal = employeesList.length > 0
+    ? numOr(employeesList[0].total_annual_days, 21)
+    : 21;
+
+  if (totalEl) totalEl.value = currentTotal;
+  if (minEl) minEl.value = numOr(companySettings.bonus_min_remaining_days, 5);
+  if (addFormTotal) addFormTotal.value = currentTotal;
+}
+
+async function saveCompanySettings(event) {
+  event.preventDefault();
+
+  const totalDays = Number(document.getElementById("setting_total_days").value);
+  const bonusMin = Number(document.getElementById("setting_bonus_min").value);
+
+  if ([totalDays, bonusMin].some((n) => Number.isNaN(n) || n < 0)) {
+    alert("يرجى إدخال أرقام صحيحة (صفر أو أكثر)");
+    return;
+  }
+
+  if (!confirm(`سيتم تغيير الحد الأقصى للإجازات إلى ${totalDays} يوم لجميع الموظفين. هل تريد المتابعة؟`)) {
+    return;
+  }
+
+  // 1) حفظ حد البونص
+  const { error: settingsError } = await db
+    .from("company_settings")
+    .update({ bonus_min_remaining_days: bonusMin })
+    .eq("id", 1);
+
+  if (settingsError) {
+    alert("تعذر حفظ الإعدادات: " + settingsError.message);
+    return;
+  }
+
+  // 2) تطبيق الرصيد الكلي على كل الموظفين
+  const { error: empError } = await db
+    .from("employees")
+    .update({ total_annual_days: totalDays })
+    .not("id", "is", null);
+
+  if (empError) {
+    alert("تم حفظ حد البونص، لكن تعذر تغيير الرصيد الكلي: " + empError.message);
+    return;
+  }
+
+  alert("تم حفظ الإعدادات");
+  await loadAdminDashboard();
 }
 
 // ---------- الخطوة 2: حساب الشارات والراتب الصافي ----------
@@ -77,10 +154,9 @@ function calculateEmployeeStats(emp) {
   const usedDays = Number(emp.used_days) || 0;
   const permissionHours = Number(emp.permission_hours) || 0;
 
-  const hoursPerLeaveDay = Number(companySettings.hours_per_leave_day) || 8;
-  const warningLimitDays = Number(companySettings.warning_limit_days) || 15;
-  const bonusMinRemainingDays = Number(companySettings.bonus_min_remaining_days) || 5;
-  const bonusAmount = Number(companySettings.bonus_amount) || 0;
+  const hoursPerLeaveDay = numOr(companySettings.hours_per_leave_day, 8) || 8;
+  const warningLimitDays = numOr(companySettings.warning_limit_days, 15);
+  const bonusMinRemainingDays = numOr(companySettings.bonus_min_remaining_days, 5);
 
   // الأذونات تتحول لأيام وتتحسب مع المستهلك
   const extraDays = Math.floor(permissionHours / hoursPerLeaveDay);
@@ -89,7 +165,7 @@ function calculateEmployeeStats(emp) {
   const dailyRate = baseSalary / 30;
 
   let deduction = 0;
-  let bonus = 0;
+  const bonus = Number(emp.manual_bonus) || 0; // المدير هو اللي بيحدده
   const badges = [];
 
   // خصم لو الرصيد الفعلي بالسالب
@@ -97,20 +173,22 @@ function calculateEmployeeStats(emp) {
     deduction = Math.abs(effectiveRemainingDays) * dailyRate;
   }
 
-  if (effectiveUsedDays >= warningLimitDays) {
-    badges.push("تجاوز الليمت");
+  const bonusEligible = effectiveRemainingDays > bonusMinRemainingDays;
+
+  // التحذير لا يظهر لمن استحق البونص
+  if (effectiveUsedDays >= warningLimitDays && !bonusEligible) {
+    badges.push("تجاوز حد التنبيه");
   }
 
-  // البونص بيعتمد على الرصيد الفعلي (بعد حساب الأذونات) عشان ما يتعارضش مع الخصم
-  if (effectiveRemainingDays >= bonusMinRemainingDays) {
-    bonus = bonusAmount;
-    badges.push("مؤهل للبونص");
+  // شارة للمدير بس، من غير إضافة أي مبلغ تلقائي
+  if (bonusEligible) {
+    badges.push(`مؤهل للبونص (المتبقي ${effectiveRemainingDays} يوم)`);
   }
 
   const yearProgress = totalAnnualDays > 0
     ? Math.min(100, Math.round((effectiveUsedDays / totalAnnualDays) * 100))
     : 0;
-  badges.push(`إكمال السنة: ${yearProgress}%`);
+  badges.push(`استهلاك الإجازات: ${yearProgress}%`);
 
   const netSalary = baseSalary + bonus - deduction;
 
@@ -132,7 +210,7 @@ function renderEmployeesTable() {
     const badgesHtml = stats.badges.map((badge) => {
       let badgeClass = "status-yellow";
       if (badge.includes("مؤهل للبونص")) badgeClass = "status-green";
-      else if (badge.includes("تجاوز الليمت")) badgeClass = "status-red";
+      else if (badge.includes("تجاوز حد التنبيه")) badgeClass = "status-red";
       return `<span class="status-badge ${badgeClass}">${badge}</span>`;
     }).join(" ");
 
@@ -151,9 +229,54 @@ function renderEmployeesTable() {
   });
 }
 
+// ---------- بونص الموظف (يدوي) ----------
+function fillBonusOptions() {
+  const select = document.getElementById("bonus_employee");
+  if (!select) return;
+  select.replaceChildren(new Option("اختر الموظف", ""));
+  employeesList.forEach((emp) => {
+    const current = Number(emp.manual_bonus) || 0;
+    select.add(new Option(`${emp.full_name} (البونص الحالي: ${current})`, emp.id));
+  });
+}
+
+async function saveBonus(event) {
+  event.preventDefault();
+
+  const employeeId = document.getElementById("bonus_employee").value;
+  const rawValue = document.getElementById("bonus_value").value;
+  const value = Number(rawValue);
+
+  if (!employeeId || rawValue === "" || !Number.isFinite(value) || value < 0) {
+    alert("اختر الموظف واكتب مبلغ صحيح (صفر لإلغاء البونص)");
+    return;
+  }
+
+  // القيمة الجديدة بتستبدل القديمة
+  const { data, error } = await db
+    .from("employees")
+    .update({ manual_bonus: value })
+    .eq("id", employeeId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
+    alert("تعذر حفظ البونص: " + (error ? error.message : "ليس لديك صلاحية"));
+    return;
+  }
+
+  alert("تم حفظ البونص");
+  event.target.reset();
+  await loadAdminDashboard();
+}
+
 // ---------- الخطوة 3أ: إضافة موظف جديد ----------
 async function addEmployee(event) {
   event.preventDefault();
+
+  if (!db) {
+    alert("قاعدة البيانات غير مهيأة");
+    return;
+  }
 
   const full_name = document.getElementById("full_name").value.trim();
   const email = document.getElementById("email").value.trim();
@@ -167,7 +290,7 @@ async function addEmployee(event) {
     return;
   }
 
-  const { error } = await supabaseClient
+  const { error } = await db
     .from("employees")
     .insert([
       {
@@ -191,7 +314,14 @@ async function addEmployee(event) {
 
 // ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
 function exportEmployeesCSV() {
-  const headers = ["full_name", "base_salary", "total_annual_days", "used_days", "permission_hours"];
+  const headers = [
+    "full_name",
+    "base_salary",
+    "total_annual_days",
+    "used_days",
+    "permission_hours"
+  ];
+
   const rows = employeesList.map((emp) => [
     `"${protectCsvText(emp.full_name).replace(/"/g, '""')}"`,
     Number(emp.base_salary ?? 0),
@@ -200,7 +330,13 @@ function exportEmployeesCSV() {
     Number(emp.permission_hours ?? 0)
   ].join(","));
 
-  const csvContent = [headers.join(","), ...rows].join("\n");
+  // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
+  const spacedRows = rows.flatMap((row, index) =>
+    index < rows.length - 1 ? [row, ""] : [row]
+  );
+
+  const csvContent = [headers.join(","), ...spacedRows].join("\r\n");
+
   // BOM عشان Excel يعرض العربي صح
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -522,6 +658,12 @@ async function handleSaveCompanySettings(event) {
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("addEmployeeForm");
   if (form) form.addEventListener("submit", addEmployee);
+
+  const settingsForm = document.getElementById("companySettingsForm");
+  if (settingsForm) settingsForm.addEventListener("submit", saveCompanySettings);
+
+  const bonusForm = document.getElementById("bonusForm");
+  if (bonusForm) bonusForm.addEventListener("submit", saveBonus);
 
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);
