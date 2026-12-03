@@ -335,3 +335,56 @@ async function markAsRead(notifId, button, item) {
     item.classList.add("read");
     await loadNotifications(currentEmployeeId);
 }
+const leaveRequestForm = document.getElementById("leave-request-form");
+if (leaveRequestForm) {
+  leaveRequestForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const startVal = document.getElementById("leave-start")?.value;
+    const endVal = document.getElementById("leave-end")?.value;
+
+    if (!startVal || !endVal) {
+      alert("من فضلك اختر تاريخ البداية وتاريخ النهاية.");
+      return;
+    }
+
+    const startMs = new Date(startVal + "T00:00:00").getTime();
+    const endMs = new Date(endVal + "T00:00:00").getTime();
+
+    if (endMs < startMs) {
+      alert("تاريخ النهاية لازم يكون بعد أو يساوي تاريخ البداية.");
+      return;
+    }
+
+    const daysCount = Math.floor((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
+
+    if (!currentEmployeeId) {
+      alert("بيانات الموظف غير جاهزة، أعد تحميل الصفحة.");
+      return;
+    }
+
+    const { error } = await sb
+      .from("leaves")
+      .insert([
+        {
+          employee_id: currentEmployeeId,
+          start_date: startVal,
+          end_date: endVal,
+          days_count: daysCount,
+          status: "pending"
+        }
+      ]);
+
+    if (error) {
+      alert("حصل خطأ أثناء إرسال الطلب: " + error.message);
+      return;
+    }
+
+    alert("تم إرسال طلب الإجازة بنجاح وهو في انتظار موافقة المدير.");
+    leaveRequestForm.reset();
+
+    if (typeof loadLeavesHistory === "function") {
+      await loadLeavesHistory(currentEmployeeId);
+    }
+  });
+}

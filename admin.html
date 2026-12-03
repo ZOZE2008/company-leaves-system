@@ -484,5 +484,140 @@
     });
   </script>
 <script src="leaves.js"></script>
+<script>
+  (function () {
+    const ACTIVE_STATUSES = new Set(["active", "نشط"]);
+    const EMPLOYEE_SELECT_IDS = [
+      "bonus_employee",
+      "leave_employee",
+      "leaveEmployeeSelect",
+      "permissionEmployeeSelect"
+    ];
+
+    function isEmployeeActive(emp) {
+      const status = (emp?.employment_status || emp?.status || "").toString().trim().toLowerCase();
+      if (!status) return true;
+      return ACTIVE_STATUSES.has(status);
+    }
+
+    async function fetchEmployeesForUI() {
+      if (typeof supabaseClient === "undefined" || !supabaseClient) return [];
+      const { data, error } = await supabaseClient
+        .from("employees")
+        .select("*")
+        .order("full_name", { ascending: true });
+      if (error) {
+        console.warn("Failed to load employees for payroll/bonus/leave sync:", error.message);
+        return [];
+      }
+      return data || [];
+    }
+
+    function filterEmployeeSelects(activeEmployees) {
+      const activeIds = new Set(activeEmployees.map((e) => String(e.id)));
+      const activeNames = new Set(
+        activeEmployees.map((e) => (e.full_name || "").trim()).filter(Boolean)
+      );
+
+      EMPLOYEE_SELECT_IDS.forEach((selectId) => {
+        const selectEl = document.getElementById(selectId);
+        if (!selectEl) return;
+
+        Array.from(selectEl.options).forEach((opt) => {
+          const val = (opt.value || "").trim();
+          const label = (opt.textContent || "").trim();
+          if (!val) return;
+          const keep = activeIds.has(val) || activeNames.has(label);
+          if (!keep) {
+            opt.remove();
+          }
+        });
+      });
+    }
+
+    function markLeftEmployeesInPayrollTable(employees) {
+      const tbody = document.getElementById("employeesTableBody");
+      if (!tbody || !employees.length) return;
+
+      const statusByName = new Map();
+      const statusById = new Map();
+      employees.forEach((emp) => {
+        const active = isEmployeeActive(emp);
+        if (emp.id != null) statusById.set(String(emp.id), active);
+        if (emp.full_name) statusByName.set(emp.full_name.trim(), active);
+      });
+
+      tbody.querySelectorAll("tr").forEach((tr) => {
+        const firstCell = tr.querySelector("td");
+        if (!firstCell) return;
+
+        const rowEmpId = tr.dataset?.employeeId || tr.getAttribute("data-employee-id");
+        const rawName = (firstCell.dataset?.rawName || firstCell.textContent || "")
+          .replace(/\s*•\s*مغادر\s*$/u, "")
+          .trim();
+
+        let isActive = true;
+        if (rowEmpId && statusById.has(String(rowEmpId))) {
+          isActive = statusById.get(String(rowEmpId));
+        } else if (statusByName.has(rawName)) {
+          isActive = statusByName.get(rawName);
+        }
+
+        const existingBadge = firstCell.querySelector(".left-payroll-badge");
+
+        if (!isActive) {
+          firstCell.dataset.rawName = rawName;
+          tr.style.backgroundColor = "#fef2f2";
+          tr.style.opacity = "0.78";
+          firstCell.style.color = "#991b1b";
+          firstCell.style.fontWeight = "600";
+
+          if (!existingBadge) {
+            const badge = document.createElement("span");
+            badge.className = "left-payroll-badge";
+            badge.textContent = "مغادر";
+            badge.style.cssText =
+              "display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;";
+            firstCell.appendChild(badge);
+          }
+        } else {
+          tr.style.backgroundColor = "";
+          tr.style.opacity = "";
+          firstCell.style.color = "";
+          firstCell.style.fontWeight = "";
+          if (existingBadge) existingBadge.remove();
+        }
+      });
+    }
+
+    async function syncPayrollAndBonusUI() {
+      const employees = await fetchEmployeesForUI();
+      if (!employees.length) return;
+      const activeEmployees = employees.filter(isEmployeeActive);
+      filterEmployeeSelects(activeEmployees);
+      markLeftEmployeesInPayrollTable(employees);
+    }
+
+    window.syncPayrollAndBonusUI = syncPayrollAndBonusUI;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      syncPayrollAndBonusUI();
+      setTimeout(syncPayrollAndBonusUI, 400);
+      setTimeout(syncPayrollAndBonusUI, 1200);
+
+      const tbody = document.getElementById("employeesTableBody");
+      const observer = new MutationObserver(() => {
+        clearTimeout(window.__payrollBonusSyncTimer);
+        window.__payrollBonusSyncTimer = setTimeout(syncPayrollAndBonusUI, 80);
+      });
+
+      if (tbody) observer.observe(tbody, { childList: true, subtree: true });
+      EMPLOYEE_SELECT_IDS.forEach((selectId) => {
+        const el = document.getElementById(selectId);
+        if (el) observer.observe(el, { childList: true });
+      });
+    });
+  })();
+</script>
 </body>
 </html>

@@ -97,11 +97,11 @@ async function loadAdminDashboard() {
   }
 
   employeesList = empData || [];
-  fillSettingsForm();
-  fillBonusOptions();
-  renderEmployeesTable();
+fillSettingsForm();
+fillBonusOptions();
+populateLeaveEmployeesDropdown();
+renderEmployeesTable();
 }
-
 // ---------- إعدادات الشركة (المدير) ----------
 function fillSettingsForm() {
   const totalEl = document.getElementById("setting_total_days");
@@ -867,17 +867,24 @@ async function loadEmployeesDirectory() {
     const actions = document.createElement("div");
     actions.style.cssText = "display: flex; align-items: center; gap: 8px;";
 
-    const leaveBtn = document.createElement("button");
-    leaveBtn.type = "button";
-    leaveBtn.className = "btn";
-    leaveBtn.textContent = isActive ? "تسجيل مغادرة" : "تم تسجيل المغادرة";
-    leaveBtn.disabled = !isActive;
-    leaveBtn.style.cssText = "padding: 6px 12px; font-size: 13px;";
-    if (!isActive) {
-      leaveBtn.style.opacity = "0.65";
-      leaveBtn.style.cursor = "not-allowed";
+    if (isActive) {
+      const leaveBtn = document.createElement("button");
+      leaveBtn.type = "button";
+      leaveBtn.className = "btn";
+      leaveBtn.textContent = "تسجيل مغادرة";
+      leaveBtn.style.cssText = "padding: 6px 12px; font-size: 13px;";
+      leaveBtn.addEventListener("click", () => markEmployeeLeft(emp.id, emp.full_name));
+      actions.appendChild(leaveBtn);
+    } else {
+      const restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.className = "btn";
+      restoreBtn.textContent = "إعادة تفعيل";
+      restoreBtn.style.cssText =
+        "padding: 6px 12px; font-size: 13px; background-color: #16a34a; color: #ffffff; border: none;";
+      restoreBtn.addEventListener("click", () => reactivateEmployee(emp.id, emp.full_name));
+      actions.appendChild(restoreBtn);
     }
-    leaveBtn.addEventListener("click", () => markEmployeeLeft(emp.id, emp.full_name));
 
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";
@@ -887,9 +894,7 @@ async function loadEmployeesDirectory() {
       "padding: 6px 12px; font-size: 13px; background-color: #dc2626; color: #ffffff; border: none;";
     deleteBtn.addEventListener("click", () => deleteEmployeePermanently(emp.id, emp.full_name));
 
-    actions.appendChild(leaveBtn);
     actions.appendChild(deleteBtn);
-
     row.appendChild(details);
     row.appendChild(actions);
     return row;
@@ -944,7 +949,31 @@ async function markEmployeeLeft(employeeId, fullName) {
 
   await loadEmployeesDirectory();
 }
+async function reactivateEmployee(employeeId, fullName) {
+  const confirmed = window.confirm(
+    `تأكيد إعادة تفعيل الموظف "${fullName || ""}" ونقله إلى الموظفين الحاليين؟`
+  );
+  if (!confirmed) return;
 
+  const { error } = await supabaseClient
+    .from("employees")
+    .update({ employment_status: "active" })
+    .eq("id", employeeId);
+
+  if (error) {
+    console.error("Reactivate employee error:", error);
+    alert("تعذر إعادة تفعيل الموظف: " + error.message);
+    return;
+  }
+
+  alert("تم إعادة تفعيل الموظف بنجاح");
+  if (typeof loadAdminDashboard === "function") {
+    await loadAdminDashboard();
+  }
+  if (typeof loadEmployeesDirectory === "function") {
+  await loadEmployeesDirectory();
+}
+}
 async function deleteEmployeePermanently(employeeId, fullName) {
   const confirmed = window.confirm(
     `تحذير: سيتم حذف الموظف "${fullName || ""}" نهائياً من جدول الموظفين. هل أنت متأكد؟`

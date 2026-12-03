@@ -118,7 +118,7 @@
                 </div>
             </div>
         </section>
-
+<section id="leave-request-box" class="card">...</section>
         <!-- سجل الإجازات -->
         <section id="leaves-box" class="card">
             <div class="section-header">
@@ -155,6 +155,122 @@
             window.location.href = "login.html";
         });
     </script>
+<script>
+  (function () {
+    const section = document.getElementById("leave-request-box");
+    if (!section) return;
 
+    section.style.display = "block";
+    section.hidden = false;
+    section.innerHTML = `
+      <div class="section-header">
+        <h2 class="section-title">طلب إجازة جديدة</h2>
+        <p style="color: var(--text-secondary, #64748b); margin-top: 4px;">
+          أدخل بيانات الإجازة لإرسال الطلب للمدير ومراجعته في لوحة التحكم.
+        </p>
+      </div>
+      <form id="employeeLeaveRequestForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; margin-top: 12px;">
+        <div>
+          <label for="emp_leave_reason" style="display: block; margin-bottom: 6px;">النوع / السبب</label>
+          <input type="text" id="emp_leave_reason" value="إجازة سنوية" required style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;" />
+        </div>
+        <div>
+          <label for="emp_leave_start" style="display: block; margin-bottom: 6px;">تاريخ البداية</label>
+          <input type="date" id="emp_leave_start" required style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;" />
+        </div>
+        <div>
+          <label for="emp_leave_days" style="display: block; margin-bottom: 6px;">عدد الأيام</label>
+          <input type="number" id="emp_leave_days" min="1" step="1" required style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;" />
+        </div>
+        <div>
+          <button type="submit" id="submitEmpLeaveBtn" class="btn btn-approve" style="width: 100%; padding: 9px 14px; cursor: pointer;">
+            إرسال طلب الإجازة
+          </button>
+        </div>
+      </form>
+      <div id="empLeaveRequestMsg" style="margin-top: 10px; font-weight: 600;"></div>
+    `;
+
+    const form = document.getElementById("employeeLeaveRequestForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById("empLeaveRequestMsg");
+      const btnEl = document.getElementById("submitEmpLeaveBtn");
+
+      const reason = document.getElementById("emp_leave_reason")?.value?.trim() || "إجازة سنوية";
+      const startDate = document.getElementById("emp_leave_start")?.value;
+      const daysCount = parseInt(document.getElementById("emp_leave_days")?.value || "0", 10);
+
+      if (!startDate || !Number.isFinite(daysCount) || daysCount < 1) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "يرجى إدخال تاريخ بداية صحيح وعدد أيام لا يقل عن 1.";
+        return;
+      }
+
+      if (typeof supabaseClient === "undefined" || !supabaseClient) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "تعذر الوصول إلى عميل Supabase.";
+        return;
+      }
+
+      btnEl.disabled = true;
+      msgEl.style.color = "#475569";
+      msgEl.textContent = "جاري إرسال طلب الإجازة...";
+
+      try {
+        const { data: authData } = await supabaseClient.auth.getUser();
+        const user = authData?.user;
+        let emp = null;
+
+        if (user?.email) {
+          const { data: byEmail } = await supabaseClient
+            .from("employees")
+            .select("id, full_name, email")
+            .eq("email", user.email)
+            .limit(1);
+          emp = byEmail?.[0] || null;
+        }
+
+        if (!emp && user?.id) {
+          const { data: byAuthId } = await supabaseClient
+            .from("employees")
+            .select("id, full_name, email")
+            .eq("auth_user_id", user.id)
+            .limit(1);
+          emp = byAuthId?.[0] || null;
+        }
+
+        if (!emp?.id) {
+          throw new Error("لم يتم العثور على سجل الموظف في جدول employees.");
+        }
+
+        const { error: insertErr } = await supabaseClient
+          .from("leaves")
+          .insert({
+            employee_id: emp.id,
+            reason,
+            start_date: startDate,
+            days_count: daysCount,
+            status: "pending"
+          });
+
+        if (insertErr) {
+          throw new Error(insertErr.message);
+        }
+
+        msgEl.style.color = "#16a34a";
+        msgEl.textContent = "تم إرسال طلب الإجازة بنجاح وسيظهر عند المدير.";
+        form.reset();
+        document.getElementById("emp_leave_reason").value = "إجازة سنوية";
+        setTimeout(() => location.reload(), 800);
+      } catch (err) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "تعذر إرسال الطلب: " + err.message;
+      } finally {
+        btnEl.disabled = false;
+      }
+    });
+  })();
+</script>
 </body>
 </html>
