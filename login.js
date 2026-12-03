@@ -7,14 +7,27 @@ function showError(msg) {
   loginError.style.display = 'block';
 }
 
-async function redirectByRole(userId) {
-  const { data, error } = await supabaseClient
+async function redirectByRole(user) {
+  let { data, error } = await supabaseClient
     .from('employees')
     .select('role')
-    .eq('auth_id', userId)
-    .single();
+    .eq('auth_id', user.id)
+    .maybeSingle();
+
+  if (!data) {
+    const { data: rpcData, error: rpcError } = await supabaseClient
+      .rpc('link_employee_by_email');
+
+    if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+      data = rpcData[0];
+      error = null;
+    } else if (rpcError) {
+      error = rpcError;
+    }
+  }
 
   if (error || !data) {
+    console.error('Link/Role error:', error);
     await supabaseClient.auth.signOut();
     showError('الحساب غير مربوط بجدول الموظفين');
     return;
@@ -26,7 +39,7 @@ async function redirectByRole(userId) {
 // لو المستخدم مسجل دخول بالفعل
 (async () => {
   const { data } = await supabaseClient.auth.getSession();
-  if (data.session) await redirectByRole(data.session.user.id);
+  if (data.session) await redirectByRole(data.session.user);
 })();
 
 loginForm.addEventListener('submit', async (e) => {
@@ -45,6 +58,6 @@ loginForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  await redirectByRole(data.user.id);
+  await redirectByRole(data.user);
   loginBtn.disabled = false;
 });

@@ -35,19 +35,34 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        // 2. جلب بيانات الموظف
-        const { data: emp, error: empError } = await sb
-            .from("employees")
-            .select("*")
-            .eq("auth_id", user.id)
-            .single();
+      // 2. جلب بيانات الموظف
+      let { data: emp, error: empError } = await sb
+          .from("employees")
+          .select("*")
+          .eq("auth_id", user.id)
+          .maybeSingle();
 
-        if (empError || !emp) {
-            console.error("Employee fetch error:", empError);
-            showError("لم يتم العثور على بيانات الموظف");
-            return;
-        }
+      if (!emp && user.email) {
+          const { data: linkedEmp, error: linkError } = await sb
+              .from("employees")
+              .update({ auth_id: user.id })
+              .ilike("email", user.email)
+              .select("*")
+              .maybeSingle();
 
+          if (linkedEmp) {
+              emp = linkedEmp;
+              empError = null;
+          } else if (linkError) {
+              empError = linkError;
+          }
+      }
+
+      if (empError || !emp) {
+          console.error("Employee fetch error:", empError, "Auth user:", user.id, user.email);
+          showError("لم يتم العثور على بيانات الموظف");
+          return;
+      }
         currentEmployeeId = emp.id;
 
         // 3. عرض بطاقة الموظف

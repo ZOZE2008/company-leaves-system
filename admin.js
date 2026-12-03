@@ -740,3 +740,61 @@ if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySetti
   loadCompanySettings();
   loadAdminDashboard();
 });
+document.addEventListener("DOMContentLoaded", () => {
+  const resetBalancesBtn = document.getElementById("resetBalancesToDefaultBtn");
+  if (resetBalancesBtn) {
+    resetBalancesBtn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من إرجاع أرصدة الموظفين للوضع الافتراضي؟")) return;
+
+      const defaultDaysInput =
+        document.getElementById("defaultAnnualDaysInput") ||
+        document.getElementById("setting_total_days");
+      const defaultDays = Math.max(0, Number(defaultDaysInput?.value) || 21);
+
+    const { error } = await supabaseClient
+        .from("employees")
+        .update({
+          used_days: 0,
+          permission_hours: 0
+        })
+        .not("id", "is", null);
+      if (error) {
+        console.error("خطأ في إرجاع الأرصدة:", error);
+        alert("تعذر إرجاع الأرصدة: " + error.message);
+        return;
+      }
+
+      alert("تم إرجاع أرصدة الموظفين للوضع الافتراضي بنجاح");
+      if (typeof loadAdminDashboard === "function") {
+        await loadAdminDashboard();
+      } else {
+        location.reload();
+      }
+    });
+  }
+
+  const deleteTestLeavesBtn = document.getElementById("deleteTestLeavesBtn");
+  if (deleteTestLeavesBtn) {
+    deleteTestLeavesBtn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من حذف طلبات الإجازة التجريبية؟")) return;
+
+      const { error } = await supabaseClient
+        .from("leaves")
+        .delete()
+        .eq("status", "test");
+
+      if (error) {
+        console.error("خطأ في حذف طلبات التجربة:", error);
+        alert("تعذر حذف طلبات التجربة: " + error.message);
+        return;
+      }
+
+      alert("تم حذف طلبات الإجازة التجريبية بنجاح");
+      if (typeof loadAdminDashboard === "function") {
+        await loadAdminDashboard();
+      } else {
+        location.reload();
+      }
+    });
+  }
+});

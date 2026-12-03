@@ -12,8 +12,8 @@
 <main class="container" style="display: flex; justify-content: center; align-items: center; min-height: 80vh;">
   <div class="card" style="width: 100%; max-width: 400px;">
     <div class="section-header" style="text-align: center; margin-bottom: 24px;">
-      <h1 class="site-title" style="font-size: 1.8rem;">تسجيل الدخول</h1>
-      <p style="color: var(--text-secondary); margin-top: 8px;">أدخل بيانات حسابك للمتابعة</p>
+      <h1 id="authTitle" class="site-title" style="font-size: 1.8rem;">تسجيل الدخول</h1>
+      <p id="authSubtitle" style="color: var(--text-secondary); margin-top: 8px;">أدخل بيانات حسابك للمتابعة</p>
     </div>
 
     <form class="employee-form" id="loginForm">
@@ -29,12 +29,105 @@
 
       <p id="loginError" style="color: #dc2626; font-size: 0.9rem; margin-top: 10px; display: none;"></p>
 
-      <div class="form-actions" style="margin-top: 24px;">
+      <div class="form-actions" style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px;">
         <button id="loginBtn" type="submit" class="btn btn-primary" style="width: 100%;">دخول</button>
+        <button id="toggleAuthModeBtn" type="button" class="btn" style="width: 100%; background: transparent; border: 1px solid var(--border-color, #d1d5db);">إنشاء حساب موظف جديد</button>
       </div>
     </form>
   </div>
 </main>
 <script src="./login.js"></script>
+<script>
+(() => {
+  const form = document.getElementById("loginForm");
+  const emailInput = document.getElementById("email");
+  const passwordInput = document.getElementById("password");
+  const submitBtn = document.getElementById("loginBtn");
+  const toggleBtn = document.getElementById("toggleAuthModeBtn");
+  const titleEl = document.getElementById("authTitle");
+  const subtitleEl = document.getElementById("authSubtitle");
+  const msgEl = document.getElementById("loginError");
+
+  const client = window.supabaseClient || (typeof supabaseClient !== "undefined" ? supabaseClient : null);
+if (!form || !toggleBtn || !submitBtn || !client) return;
+
+  let isSignUpMode = false;
+
+  function showMessage(text, isSuccess = false) {
+    if (!msgEl) return;
+    msgEl.textContent = text;
+    msgEl.style.color = isSuccess ? "#15803d" : "#dc2626";
+    msgEl.style.display = "block";
+  }
+
+  function updateModeUI() {
+    if (msgEl) {
+      msgEl.textContent = "";
+      msgEl.style.display = "none";
+    }
+    if (isSignUpMode) {
+      titleEl.textContent = "إنشاء حساب";
+      subtitleEl.textContent = "استخدم البريد الإلكتروني المسجل لك في الشركة";
+      passwordInput.setAttribute("autocomplete", "new-password");
+      submitBtn.textContent = "إنشاء الحساب";
+      toggleBtn.textContent = "العودة إلى تسجيل الدخول";
+    } else {
+      titleEl.textContent = "تسجيل الدخول";
+      subtitleEl.textContent = "أدخل بيانات حسابك للمتابعة";
+      passwordInput.setAttribute("autocomplete", "current-password");
+      submitBtn.textContent = "دخول";
+      toggleBtn.textContent = "إنشاء حساب موظف جديد";
+    }
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    isSignUpMode = !isSignUpMode;
+    updateModeUI();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    if (!isSignUpMode) return; // يترك تسجيل الدخول العادي لـ ./login.js
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const email = (emailInput?.value || "").trim();
+    const password = passwordInput?.value || "";
+
+    if (!email || !password) {
+      showMessage("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = "جاري إنشاء الحساب...";
+    if (msgEl) msgEl.style.display = "none";
+
+    try {
+      const { data, error } = await client.auth.signUp({
+        email,
+        password
+      });
+
+      if (error) {
+        showMessage(error.message || "تعذر إنشاء الحساب.");
+        return;
+      }
+
+      if (data?.session) {
+        window.location.href = "employee.html";
+      } else {
+        showMessage("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.", true);
+      }
+    } catch (err) {
+      showMessage("حدث خطأ غير متوقع أثناء إنشاء الحساب.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>

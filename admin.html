@@ -84,8 +84,13 @@
 
   <!-- جدول الموظفين -->
   <div class="card" style="margin-bottom: 24px;">
-    <div class="section-header">
+   <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <h2 class="section-title">بيانات الموظفين والأرصدة والرواتب</h2>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="resetBalancesToDefaultBtn" class="btn">إرجاع أرصدة الموظفين للوضع الافتراضي</button>
+        <button type="button" id="deleteTestLeavesBtn" class="btn btn-reject">حذف طلبات الإجازة التجريبية</button>
+      </div>
+    </div>
     </div>
     <div class="table-responsive">
       <table class="employees-table">
