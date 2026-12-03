@@ -48,10 +48,22 @@ async function loadAdminDashboard() {
     return;
   }
 
-  if (REQUIRE_LOGIN) {
+    if (REQUIRE_LOGIN) {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
       window.location.href = LOGIN_PAGE;
+      return;
+    }
+
+    // لازم يكون مدير
+    const { data: me } = await db
+      .from("employees")
+      .select("role")
+      .eq("auth_id", session.user.id)
+      .single();
+
+    if (!me || me.role !== "admin") {
+      window.location.href = "employee.html";
       return;
     }
   }
@@ -314,22 +326,31 @@ async function addEmployee(event) {
 
 // ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
 function exportEmployeesCSV() {
-  const headers = [
+    const headers = [
+    "id",
     "full_name",
     "base_salary",
     "total_annual_days",
     "used_days",
-    "permission_hours"
+    "permission_hours",
+    "bonus_min_remaining_days",
+    "warning_limit_days",
+    "hours_per_leave_day",
+    "manual_bonus"
   ];
 
   const rows = employeesList.map((emp) => [
-    `"${protectCsvText(emp.full_name).replace(/"/g, '""')}"`,
+    emp.id,
+    protectCsvText(emp.full_name).replace(/[",\r\n]/g, " "),
     Number(emp.base_salary ?? 0),
     Number(emp.total_annual_days ?? 0),
     Number(emp.used_days ?? 0),
-    Number(emp.permission_hours ?? 0)
+    Number(emp.permission_hours ?? 0),
+    numOr(companySettings.bonus_min_remaining_days, 5),
+    numOr(companySettings.warning_limit_days, 15),
+    numOr(companySettings.hours_per_leave_day, 8),
+    Number(emp.manual_bonus ?? 0)
   ].join(","));
-
   // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
   const spacedRows = rows.flatMap((row, index) =>
     index < rows.length - 1 ? [row, ""] : [row]
@@ -447,8 +468,8 @@ async function handleAddLeave(event) {
     return;
   }
 
-  // لا نعدّل used_days أو remaining_days يدوياً (الداتابيز تحسبهم تلقائياً)
-  const { error } = await supabaseClient
+  // نسجل الإجازة الأول، وبعدين نقبلها زي زرار "قبول" عشان الداتابيز تخصمها
+  const { data: newLeave, error } = await supabaseClient
     .from("leaves")
     .insert([
       {
@@ -456,11 +477,25 @@ async function handleAddLeave(event) {
         start_date: startDate,
         days_count: daysCount,
         reason: reason,
+        status: "pending",
       },
-    ]);
+    ])
+    .select("id")
+    .single();
 
   if (error) {
     if (errorEl) errorEl.textContent = "حدث خطأ أثناء تسجيل الإجازة: " + error.message;
+    return;
+  }
+
+  const { data: approved, error: approveError } = await supabaseClient
+    .from("leaves")
+    .update({ status: "approved" })
+    .eq("id", newLeave.id)
+    .select("id");
+
+  if (approveError || !approved || approved.length === 0) {
+    if (errorEl) errorEl.textContent = "الإجازة اتسجلت كطلب معلق ومتقبلتش، اقبلها من جدول الطلبات ومتسجلهاش تاني.";
     return;
   }
 

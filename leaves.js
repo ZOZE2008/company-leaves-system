@@ -129,17 +129,38 @@
       return;
     }
 
-    const { error } = await db
+      const emp = employeesList.find((e) => String(e.id) === String(employee_id));
+    if (emp && days_count > Number(emp.remaining_days ?? 0)) {
+      alert("عدد الأيام أكبر من الرصيد المتبقي للموظف");
+      return;
+    }
+
+    const { data: newLeave, error } = await db
       .from("leaves")
-      .insert([{ employee_id, reason, start_date, days_count, status: "pending" }]);
+      .insert([{ employee_id, reason, start_date, days_count, status: "pending" }])
+      .select("id")
+      .single();
 
     if (error) {
-      alert("تعذر تسجيل الطلب: " + error.message);
+      alert("تعذر تسجيل الإجازة: " + error.message);
       return;
+    }
+
+    const { data: approved, error: approveError } = await db
+      .from("leaves")
+      .update({ status: "approved" })
+      .eq("id", newLeave.id)
+      .select("id");
+
+    if (approveError || !approved || approved.length === 0) {
+      alert("الإجازة اتسجلت كطلب معلق، اقبلها من الجدول ومتسجلهاش تاني");
+    } else {
+      alert("تم تسجيل الإجازة وخصمها");
     }
 
     form.reset();
     await loadPendingLeaves();
+    await loadAdminDashboard();
   }
 
   async function logout() {

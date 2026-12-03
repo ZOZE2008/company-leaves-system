@@ -31,6 +31,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (authError || !user) {
             showError("يرجى تسجيل الدخول أولاً");
+           window.location.replace("login.html");
             return;
         }
 
