@@ -372,7 +372,7 @@ function populateLeaveEmployeesDropdown() {
 
 function openLeaveModal(preselectedEmployeeId = null) {
   const modal = document.getElementById("leaveModal");
-  const form = document.getElementById("modalLeaveForm");
+  const form = document.getElementById("addLeaveForm");
   const errorEl = document.getElementById("leaveErrorMsg");
   const select = document.getElementById("leaveEmployeeSelect");
 
@@ -466,7 +466,6 @@ async function handleAddLeave(event) {
 
   closeLeaveModal();
   alert("تم تسجيل الإجازة بنجاح.");
-  document.dispatchEvent(new Event("leaves:changed"));
   await loadAdminDashboard();
 }
 // ==========================================
@@ -679,7 +678,7 @@ const openLeaveBtn = document.getElementById("openLeaveModalBtn");
   const leaveEmpSelect = document.getElementById("leaveEmployeeSelect");
   if (leaveEmpSelect) leaveEmpSelect.addEventListener("change", updateLeaveRemainingHint);
 
-  const leaveForm = document.getElementById("modalLeaveForm");
+  const leaveForm = document.getElementById("addLeaveForm");
   if (leaveForm) leaveForm.addEventListener("submit", handleAddLeave);
   const openPermBtn = document.getElementById("openPermissionModalBtn");
   if (openPermBtn) openPermBtn.addEventListener("click", openPermissionModal);
