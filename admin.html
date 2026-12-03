@@ -28,14 +28,14 @@
       <h2 class="section-title">إعدادات الشركة</h2>
       <p style="color: var(--text-secondary);">تُطبَّق هذه القيم على جميع الموظفين، ويقرؤها الموقع وبرنامج C++ من هنا.</p>
     </div>
-    <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+    <form id="totalDaysForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
       <div>
         <label for="setting_total_days">الحد الأقصى لأيام الإجازة (لكل الموظفين)</label>
-        <input type="number" id="setting_total_days" value="21" min="0" required />
+        <input class="form-input" type="number" id="setting_total_days" value="21" min="0" required />
       </div>
       <div>
         <label for="setting_bonus_min">حد البونص: إذا زادت الأيام المتبقية للموظف عن هذا الرقم يظهر بجانبه «مؤهل للبونص»</label>
-        <input type="number" id="setting_bonus_min" value="5" min="0" required />
+        <input class="form-input" type="number" id="setting_bonus_min" value="5" min="0" required />
       </div>
       <div>
         <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ الإعدادات</button>
@@ -51,30 +51,30 @@
     <form id="addEmployeeForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
       <div>
         <label for="full_name">الاسم الكامل</label>
-        <input type="text" id="full_name" placeholder="مثال: محمد أحمد" required />
+        <input class="form-input" type="text" id="full_name" placeholder="مثال: محمد أحمد" required />
       </div>
       <div>
         <label for="email">البريد الإلكتروني</label>
-        <input type="email" id="email" placeholder="name@example.com" required />
+        <input class="form-input" type="email" id="email" placeholder="name@example.com" required />
       </div>
       <div>
         <label for="role">الدور (Role)</label>
-        <select id="role">
+        <select class="form-input" id="role">
           <option value="employee">employee</option>
           <option value="admin">admin</option>
         </select>
       </div>
       <div>
         <label for="total_annual_days">الرصيد الكلي</label>
-        <input type="number" id="total_annual_days" value="21" min="0" required />
+        <input class="form-input" type="number" id="total_annual_days" value="21" min="0" required />
       </div>
       <div>
         <label for="base_salary">الراتب الأساسي</label>
-        <input type="number" id="base_salary" value="8000" min="0" step="0.01" required />
+        <input class="form-input" type="number" id="base_salary" value="8000" min="0" step="0.01" required />
       </div>
       <div>
         <label for="permission_hours">ساعات الأذونات</label>
-        <input type="number" id="permission_hours" value="0" min="0" />
+        <input class="form-input" type="number" id="permission_hours" value="0" min="0" />
       </div>
       <div>
         <button type="submit" class="btn btn-approve" style="width: 100%;">إضافة موظف</button>
@@ -85,395 +85,3 @@
   <!-- جدول الموظفين -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
-      <h2 class="section-title">بيانات الموظفين والأرصدة والرواتب</h2>
-    </div>
-    <div class="table-responsive">
-      <table class="employees-table">
-        <thead>
-          <tr>
-            <th>الاسم</th>
-            <th>الرصيد الكلي</th>
-            <th>المستهلك</th>
-            <th>المتبقي</th>
-            <th>ساعات الأذونات</th>
-            <th>الراتب الأساسي</th>
-            <th>الراتب الصافي</th>
-            <th>الشارات</th>
-          </tr>
-        </thead>
-        <tbody id="employeesTableBody">
-          <!-- يتم ملء الصفوف تلقائياً من admin.js -->
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- بونص موظف (يدوي) -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-header">
-      <h2 class="section-title">إضافة بونص لموظف</h2>
-      <p style="color: var(--text-secondary);">المبلغ الجديد يستبدل القديم. اكتب صفر للإلغاء. يتصفّر تلقائياً مع السنة الجديدة.</p>
-    </div>
-    <form id="bonusForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
-      <div>
-        <label for="bonus_employee">الموظف</label>
-        <select id="bonus_employee" required></select>
-      </div>
-      <div>
-        <label for="bonus_value">مبلغ البونص</label>
-        <input type="number" id="bonus_value" min="0" step="0.01" required />
-      </div>
-      <div>
-        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ البونص</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- تسجيل إجازة لموظف -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-header">
-      <h2 class="section-title">تسجيل إجازة لموظف</h2>
-    </div>
-    <form id="addLeaveForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
-      <div>
-        <label for="leave_employee">الموظف</label>
-        <select id="leave_employee" required></select>
-      </div>
-      <div>
-        <label for="leave_reason">النوع</label>
-        <input type="text" id="leave_reason" value="إجازة سنوية" required />
-      </div>
-      <div>
-        <label for="leave_start">تاريخ البداية</label>
-        <input type="date" id="leave_start" required />
-      </div>
-      <div>
-        <label for="leave_days">عدد الأيام</label>
-        <input type="number" id="leave_days" min="1" step="1" required />
-      </div>
-      <div>
-        <button type="submit" class="btn btn-approve" style="width: 100%;">تسجيل الطلب</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- جدول طلبات الإجازات المعلقة -->
-  <div class="card">
-    <div class="section-header">
-      <h2 class="section-title">طلبات الإجازات المعلقة</h2>
-    </div>
-    <div class="table-responsive">
-      <table class="employees-table">
-        <thead>
-          <tr>
-            <th>الموظف</th>
-            <th>النوع</th>
-            <th>الفترة</th>
-            <th>الحالة</th>
-            <th>الإجراءات</th>
-          </tr>
-        </thead>
-        <tbody id="leavesTableBody">
-          <!-- يتم ملء الطلبات من leaves.js -->
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div class="card" style="margin-top: 24px;">
-  <button type="button" id="openLeaveModalBtn" class="btn">+ تسجيل إجازة لموظف</button>
-  <button type="button" id="openPermissionModalBtn" class="btn" style="margin-right: 8px;">+ تسجيل ساعات إذن / تأخير</button>
-</div>
-<!-- قسم إعدادات الشركة (شخص 4 - الخطوة 3) -->
-<div class="card" style="margin-top: 24px;">
-  <div class="section-header">
-    <h2 class="section-title">إعدادات الشركة</h2>
-  </div>
-
-  <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
-    <div>
-      <label for="companyNameInput">اسم الشركة</label>
-      <input type="text" id="companyNameInput" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-
-    <div>
-      <label for="defaultAnnualDaysInput">الرصيد السنوي الافتراضي (أيام)</label>
-      <input type="number" id="defaultAnnualDaysInput" min="0" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-
-    <div>
-      <label for="maxPermissionHoursInput">الحد الأقصى لساعات الإذن / التأخير</label>
-      <input type="number" id="maxPermissionHoursInput" min="0" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-<div>
-      <label for="bonusAmountInput">قيمة البونص (bonus_amount)</label>
-      <input type="number" id="bonusAmountInput" min="0" step="0.01" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-
-    <div>
-      <label for="hoursPerLeaveDayInput">ساعات الإذن لكل يوم إجازة (hours_per_leave_day)</label>
-      <input type="number" id="hoursPerLeaveDayInput" min="0.5" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-
-    <div>
-      <label for="warningLimitDaysInput">حد الإنذار بالأيام (warning_limit_days)</label>
-      <input type="number" id="warningLimitDaysInput" min="0" step="1" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-    
-    <div>
-      <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ إعدادات الشركة</button>
-    </div>
-  </form>
-
-  <div id="companySettingsMsg" style="margin-top: 10px; font-weight: bold;"></div>
-</div>
-</main>
-<div id="leaveModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-  <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
-    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
-      <h2 class="section-title">تسجيل إجازة لموظف</h2>
-      <button type="button" id="closeLeaveModalBtn" class="btn btn-sm">✕</button>
-    </div>
-
-    <form id="addLeaveForm">
-      <div style="margin-bottom: 12px;">
-        <label for="leaveEmployeeSelect">الموظف</label>
-        <select id="leaveEmployeeSelect" required style="width: 100%; padding: 8px; margin-top: 4px;"></select>
-        <small id="leaveRemainingInfo" style="display: block; margin-top: 4px;"></small>
-      </div>
-
-      <div style="margin-bottom: 12px;">
-        <label for="leaveStartDate">تاريخ البداية</label>
-        <input type="date" id="leaveStartDate" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div style="margin-bottom: 12px;">
-        <label for="leaveDaysCount">عدد الأيام</label>
-        <input type="number" id="leaveDaysCount" min="1" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div style="margin-bottom: 12px;">
-        <label for="leaveReason">السبب</label>
-        <input type="text" id="leaveReason" placeholder="مثال: ظرف عائلي" style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div id="leaveErrorMsg" style="color: #dc2626; margin-bottom: 12px; font-weight: bold;"></div>
-
-      <div style="display: flex; gap: 10px; justify-content: flex-end;">
-        <button type="button" id="cancelLeaveModalBtn" class="btn">إلغاء</button>
-        <button type="submit" class="btn">حفظ الإجازة</button>
-      </div>
-    </form>
-  </div>
-</div>
-<!-- نافذة تسجيل ساعات إذن / تأخير (شخص 4 - الخطوة 2) -->
-<div id="permissionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-  <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
-    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
-      <h2 class="section-title">تسجيل ساعات إذن / تأخير</h2>
-      <button type="button" id="closePermissionModalBtn" class="btn btn-sm">✕</button>
-    </div>
-
-    <form id="addPermissionForm">
-      <div style="margin-bottom: 12px;">
-        <label for="permissionEmployeeSelect">الموظف</label>
-        <select id="permissionEmployeeSelect" required style="width: 100%; padding: 8px; margin-top: 4px;"></select>
-        <small id="permissionCurrentInfo" style="display: block; margin-top: 4px;"></small>
-      </div>
-
-      <div style="margin-bottom: 12px;">
-        <label for="permissionHoursInput">عدد الساعات المضافة</label>
-        <input type="number" id="permissionHoursInput" min="0.5" step="0.5" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div id="permissionErrorMsg" style="color: #dc2626; margin-bottom: 12px; font-weight: bold;"></div>
-
-      <div style="display: flex; gap: 10px; justify-content: flex-end;">
-        <button type="button" id="cancelPermissionModalBtn" class="btn">إلغاء</button>
-        <button type="submit" class="btn">حفظ الساعات</button>
-      </div>
-    </form>
-  </div>
-</div>
-<!-- ربط مكتبة Supabase ثم ملف الاتصال الموجود مسبقاً ثم ملف admin.js -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
-<script src="admin.js"></script>
-<script>
-    async function resolveLeaveAndEmployee(row, fallbackDays) {
-      const cells = row ? Array.from(row.querySelectorAll("td")) : [];
-      const empName = cells[0]?.textContent?.trim() || "";
-      const daysFromCell = parseInt(cells[2]?.textContent || "", 10);
-      const daysCount = Number.isFinite(daysFromCell) ? daysFromCell : (Number(fallbackDays) || 0);
-
-      let employee = null;
-      if (empName) {
-        const { data: emps } = await supabaseClient
-          .from("employees")
-          .select("id, full_name, used_days, remaining_days")
-          .eq("full_name", empName)
-          .limit(1);
-        employee = emps?.[0] || null;
-      }
-
-      let leave = null;
-      if (employee?.id) {
-        const { data: leaves } = await supabaseClient
-          .from("leaves")
-          .select("id, employee_id, days_count, status")
-          .eq("employee_id", employee.id)
-          .eq("status", "pending")
-          .limit(1);
-        leave = leaves?.[0] || null;
-      }
-
-      if (!leave) {
-        const { data: pendingLeaves } = await supabaseClient
-          .from("leaves")
-          .select("id, employee_id, days_count, status")
-          .eq("status", "pending")
-          .limit(1);
-        leave = pendingLeaves?.[0] || null;
-      }
-
-      return { leave, employee, daysCount: leave?.days_count ?? daysCount };
-    }
-
-    async function handleApproveLeave(leaveIdOrRow, employeeId, daysCount) {
-      try {
-        let targetLeaveId = typeof leaveIdOrRow === "string" ? leaveIdOrRow : null;
-        let targetEmpId = employeeId || null;
-        let targetDays = Number(daysCount) || 0;
-        let empRecord = null;
-
-        if (!targetLeaveId && leaveIdOrRow?.tagName === "TR") {
-          const resolved = await resolveLeaveAndEmployee(leaveIdOrRow, daysCount);
-          targetLeaveId = resolved.leave?.id || null;
-          targetEmpId = resolved.employee?.id || resolved.leave?.employee_id || null;
-          targetDays = Number(resolved.daysCount) || 0;
-          empRecord = resolved.employee || null;
-        }
-
-        if (!targetLeaveId) {
-          alert("لم يتم العثور على طلب إجازة قيد الانتظار لتحديثه");
-          return;
-        }
-
-        const { error: leaveErr } = await supabaseClient
-          .from("leaves")
-          .update({ status: "approved" })
-          .eq("id", targetLeaveId);
-
-        if (leaveErr) {
-          alert("حدث خطأ أثناء قبول الطلب: " + leaveErr.message);
-          return;
-        }
-
-        if (!empRecord && targetEmpId) {
-          const { data: emp } = await supabaseClient
-            .from("employees")
-            .select("used_days, remaining_days")
-            .eq("id", targetEmpId)
-            .single();
-          empRecord = emp || null;
-        }
-
-        if (empRecord && targetEmpId) {
-          const newUsedDays = (Number(empRecord.used_days) || 0) + targetDays;
-          const newRemainingDays = Math.max(0, (Number(empRecord.remaining_days) || 0) - targetDays);
-
-          const { error: empUpdateErr } = await supabaseClient
-            .from("employees")
-            .update({
-              used_days: newUsedDays,
-              remaining_days: newRemainingDays
-            })
-            .eq("id", targetEmpId);
-
-          if (empUpdateErr) {
-            alert("تم قبول الطلب ولكن حدث خطأ في تحديث رصيد الموظف: " + empUpdateErr.message);
-            return;
-          }
-        }
-
-        alert("تم قبول الطلب وتحديث الرصيد بنجاح");
-        if (typeof loadAdminDashboard === "function") {
-          await loadAdminDashboard();
-        } else {
-          location.reload();
-        }
-      } catch (err) {
-        alert("حدث خطأ غير متوقع: " + err.message);
-      }
-    }
-
-    async function handleRejectLeave(leaveIdOrRow) {
-      try {
-        let targetLeaveId = typeof leaveIdOrRow === "string" ? leaveIdOrRow : null;
-
-        if (!targetLeaveId && leaveIdOrRow?.tagName === "TR") {
-          const resolved = await resolveLeaveAndEmployee(leaveIdOrRow, 0);
-          targetLeaveId = resolved.leave?.id || null;
-        }
-
-        if (!targetLeaveId) {
-          alert("لم يتم العثور على طلب إجازة قيد الانتظار لتحديثه");
-          return;
-        }
-
-        const { error: leaveErr } = await supabaseClient
-          .from("leaves")
-          .update({ status: "rejected" })
-          .eq("id", targetLeaveId);
-
-        if (leaveErr) {
-          alert("حدث خطأ أثناء رفض الطلب: " + leaveErr.message);
-          return;
-        }
-
-        alert("تم رفض الطلب");
-        if (typeof loadAdminDashboard === "function") {
-          await loadAdminDashboard();
-        } else {
-          location.reload();
-        }
-      } catch (err) {
-        alert("حدث خطأ غير متوقع: " + err.message);
-      }
-    }
-
-    function bindLeaveActionButtons() {
-      document.querySelectorAll("button").forEach((btn) => {
-        const text = btn.textContent.trim();
-        const row = btn.closest("tr");
-        if (!row) return;
-
-        if (text === "قبول" || btn.classList.contains("btn-approve")) {
-          btn.removeAttribute("onclick");
-          btn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleApproveLeave(row);
-          };
-        } else if (text === "رفض" || btn.classList.contains("btn-reject")) {
-          btn.removeAttribute("onclick");
-          btn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleRejectLeave(row);
-          };
-        }
-      });
-    }
-
-    window.handleApproveLeave = handleApproveLeave;
-    window.handleRejectLeave = handleRejectLeave;
-    window.bindLeaveActionButtons = bindLeaveActionButtons;
-
-    document.addEventListener("DOMContentLoaded", () => {
-      bindLeaveActionButtons();
-      setTimeout(bindLeaveActionButtons, 500);
-    });
-  </script>
-<script src="leaves.js"></script>
-</body>
-</html>

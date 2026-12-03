@@ -154,6 +154,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     logoutBtn.addEventListener("click", logout);
     form.addEventListener("submit", addLeave);
+    document.addEventListener("leaves:changed", loadPendingLeaves);
 
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) return; // admin.js بيحوّل لصفحة الدخول
