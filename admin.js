@@ -696,6 +696,12 @@ const openLeaveBtn = document.getElementById("openLeaveModalBtn");
   if (permForm) permForm.addEventListener("submit", handleAddPermissionHours);
   const settingsForm = document.getElementById("companySettingsForm");
 if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySettings);
-loadCompanySettings();
+  // ربط فورم الرصيد الكلي وحد البونص
+  const totalForm = document.getElementById("setting_total_days")?.form;
+  if (totalForm && totalForm !== settingsForm) {
+    totalForm.addEventListener("submit", saveCompanySettings);
+  }
+
+  loadCompanySettings();
   loadAdminDashboard();
 });
