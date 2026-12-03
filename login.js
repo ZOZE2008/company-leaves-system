@@ -9,31 +9,52 @@ function showError(msg) {
 
 async function redirectByRole(user) {
   let { data, error } = await supabaseClient
-    .from('employees')
-    .select('role')
-    .eq('auth_id', user.id)
+    .from("employees")
+    .select("role, employment_status")
+    .eq("auth_id", user.id)
     .maybeSingle();
 
-  if (!data) {
-    const { data: rpcData, error: rpcError } = await supabaseClient
-      .rpc('link_employee_by_email');
+  if (!data && !error) {
+    const { data: byEmail, error: emailError } = await supabaseClient
+      .from("employees")
+      .select("role, employment_status")
+      .ilike("email", user.email || "")
+      .maybeSingle();
 
-    if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
-      data = rpcData[0];
-      error = null;
-    } else if (rpcError) {
-      error = rpcError;
+    if (emailError) {
+      error = emailError;
+    } else if (byEmail) {
+      if ((byEmail.employment_status || "active") !== "active") {
+        await supabaseClient.auth.signOut();
+        showError("الحساب غير نشط وتم إيقاف الدخول");
+        return;
+      }
+
+      const { data: rpcData, error: rpcError } = await supabaseClient
+        .rpc("link_employee_by_email");
+
+      if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+        data = rpcData[0];
+      } else if (rpcError) {
+        error = rpcError;
+      }
     }
   }
 
   if (error || !data) {
-    console.error('Link/Role error:', error);
+    console.error("Link/Role error:", error);
     await supabaseClient.auth.signOut();
-    showError('الحساب غير مربوط بجدول الموظفين');
+    showError("الحساب غير مربوط بجدول الموظفين");
     return;
   }
 
-  window.location.href = data.role === 'admin' ? 'admin.html' : 'employee.html';
+  if (data.employment_status && data.employment_status !== "active") {
+    await supabaseClient.auth.signOut();
+    showError("الحساب غير نشط وتم إيقاف الدخول");
+    return;
+  }
+
+  window.location.href = data.role === "admin" ? "admin.html" : "employee.html";
 }
 
 // لو المستخدم مسجل دخول بالفعل

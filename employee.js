@@ -47,6 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               .from("employees")
               .update({ auth_id: user.id })
               .ilike("email", user.email)
+              .eq("employment_status", "active")
               .select("*")
               .maybeSingle();
 
@@ -63,6 +64,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           showError("لم يتم العثور على بيانات الموظف");
           return;
       }
+      if ((emp.employment_status || "active") !== "active") {
+  await sb.auth.signOut();
+  window.location.replace("login.html");
+  return;
+}
         currentEmployeeId = emp.id;
 
         // 3. عرض بطاقة الموظف
