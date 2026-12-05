@@ -351,7 +351,7 @@ async function loadNotifications(employeeId) {
 
     [
         ["تنبيهات حد الإجازات", limitAlerts, "#fef9c3"],
-        ["تنبيهات عامة", generalAlerts, "#e0f2fe"]
+        ["تنبيهات اخرى ", generalAlerts, "#e0f2fe"]
     ].forEach(([title, items, color]) => {
         const th = document.createElement("th");
         th.textContent = title;
