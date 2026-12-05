@@ -195,20 +195,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             } else if (!leaves || leaves.length === 0) {
                 leavesEl.textContent = "لا توجد إجازات مسجلة";
             } else {
-                leaves.forEach((leave) => {
-                    const item = document.createElement("li");
-
-                    item.textContent =
-                        (leave.reason || "إجازة") +
-                        " - " +
-                        (leave.start_date || "-") +
-                        " - " +
-                        (leave.days_count || 0) +
-                        " أيام - " +
-                        ({ pending: "قيد الانتظار", approved: "مقبولة", rejected: "مرفوضة" }[leave.status] || "-");
-
-                    leavesEl.appendChild(item);
-                });
+                renderLeavesTable(leavesEl, leaves);
             }
         }
 
@@ -220,6 +207,63 @@ document.addEventListener("DOMContentLoaded", async () => {
         showError("حدث خطأ أثناء تحميل البيانات");
     }
 });
+
+// سجل الإجازات: جدول نصه للمقبولة ونصه للمرفوضة، والمعلقة تحته
+function renderLeavesTable(container, leaves) {
+    const describe = (leave) => leave
+        ? `${leave.reason || "إجازة"} - ${leave.start_date || "-"} - ${leave.days_count || 0} أيام`
+        : "";
+    const byStatus = (status) => leaves.filter((leave) => leave.status === status);
+    const approved = byStatus("approved");
+    const rejected = byStatus("rejected");
+    const pending = byStatus("pending");
+
+    const table = document.createElement("table");
+    table.style.cssText = "width: 100%; table-layout: fixed; border-collapse: collapse;";
+
+    const addRow = (texts, tag, backgrounds) => {
+        const row = document.createElement("tr");
+        texts.forEach((text, i) => {
+            const cell = document.createElement(tag);
+            cell.textContent = text;
+            cell.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; text-align: center;";
+            if (backgrounds) cell.style.background = backgrounds[i];
+            row.appendChild(cell);
+        });
+        table.appendChild(row);
+    };
+
+    addRow(
+        [`إجازات مقبولة (${approved.length})`, `إجازات مرفوضة (${rejected.length})`],
+        "th",
+        ["#dcfce7", "#fee2e2"]
+    );
+
+    const rowsCount = Math.max(approved.length, rejected.length);
+    for (let i = 0; i < rowsCount; i++) {
+        addRow([describe(approved[i]), describe(rejected[i])], "td");
+    }
+    if (rowsCount === 0) addRow(["لا توجد", "لا توجد"], "td");
+
+    const wrapper = document.createElement("li");
+    wrapper.style.cssText = "list-style: none; display: block;";
+    wrapper.appendChild(table);
+
+    if (pending.length > 0) {
+        const title = document.createElement("p");
+        title.textContent = "طلبات قيد الانتظار:";
+        title.style.cssText = "font-weight: bold; margin: 14px 0 6px;";
+        wrapper.appendChild(title);
+
+        pending.forEach((leave) => {
+            const line = document.createElement("p");
+            line.textContent = describe(leave);
+            wrapper.appendChild(line);
+        });
+    }
+
+    container.appendChild(wrapper);
+}
 
 // 9. تحميل التنبيهات
 async function loadNotifications(employeeId) {
