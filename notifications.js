@@ -70,15 +70,19 @@
   }
 
   // ---------- إيه الجديد للمدير ----------
-  async function adminEvents() {
+  async function adminEvents(adminId) {
     const pending = await rows(
       supabaseClient
         .from("leaves")
         .select("id, days_count, start_date, employees(full_name)")
         .eq("status", "pending")
     );
-    const notes = await rows(
-      supabaseClient.from("notifications").select("id, message").eq("is_read", false)
+    const allNotes = await rows(
+      supabaseClient.from("notifications").select("id, message, employee_id").eq("is_read", false)
+    );
+    // المدير مش محتاج إشعار بالتنبيهات اللي هو بعتها للموظفين
+    const notes = allNotes.filter(
+      (note) => note.employee_id === adminId || note.message.includes("حد التنبيه")
     );
 
     return [
@@ -136,7 +140,7 @@
       const isAdminPage = Boolean(document.getElementById("employeesTableBody"));
       if (isAdminPage && me.role !== "admin") return;
 
-      const events = isAdminPage ? await adminEvents() : await employeeEvents(me.id);
+      const events = isAdminPage ? await adminEvents(me.id) : await employeeEvents(me.id);
       const storageKey = `seen-notifications:${me.id}:${isAdminPage ? "admin" : "employee"}`;
       let seen = readSeen(storageKey);
 

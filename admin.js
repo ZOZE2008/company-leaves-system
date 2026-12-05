@@ -97,6 +97,9 @@ async function loadAdminDashboard() {
   }
 
   employeesList = empData || [];
+  await applyHiddenBonuses();
+renderPendingBonuses();
+fillAlertOptions();
 fillSettingsForm();
 fillBonusOptions();
 fillEditOptions();
@@ -243,6 +246,97 @@ function renderEmployeesTable() {
   });
 }
 
+// ---------- البونص المخفي ----------
+// المدير بيشوف البونص الجديد في الجدول والملف، والموظف لأ لحد ما يتعمله "إظهار"
+async function applyHiddenBonuses() {
+  const { data, error } = await db
+    .from("bonus_drafts")
+    .select("employee_id, amount")
+    .eq("year", new Date().getFullYear());
+
+  if (error) {
+    console.error("خطأ في جلب البونص المخفي:", error.message);
+    return;
+  }
+
+  (data || []).forEach((draft) => {
+    const emp = employeesList.find((e) => e.id === draft.employee_id);
+    if (!emp) return;
+    emp.manual_bonus = draft.amount;
+    emp.bonus_hidden = true;
+  });
+}
+
+function renderPendingBonuses() {
+  const box = document.getElementById("pendingBonuses");
+  if (!box) return;
+  box.replaceChildren();
+
+  employeesList.filter((emp) => emp.bonus_hidden).forEach((emp) => {
+    const line = document.createElement("div");
+    line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px;";
+
+    const text = document.createElement("span");
+    text.textContent = `${emp.full_name}: ${Number(emp.manual_bonus)} جنيه (مخفي عن الموظف)`;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-approve";
+    button.textContent = "إظهار للموظف";
+    button.addEventListener("click", () => publishBonus(emp, button));
+
+    line.append(text, button);
+    box.appendChild(line);
+  });
+}
+
+async function publishBonus(emp, button) {
+  if (!confirm(`إظهار البونص (${Number(emp.manual_bonus)} جنيه) للموظف ${emp.full_name}؟`)) return;
+  button.disabled = true;
+
+  const { error } = await db.rpc("publish_bonus", { p_employee_id: emp.id });
+  if (error) alert("تعذر إظهار البونص: " + error.message);
+  else alert("البونص ظهر للموظف ووصله إشعار");
+
+  await loadAdminDashboard();
+}
+
+// ---------- تنبيهات المدير للموظف ----------
+async function notifyEmployee(employeeId, message) {
+  const { error } = await db
+    .from("notifications")
+    .insert([{ employee_id: employeeId, message, is_read: false }]);
+
+  if (error) console.error("تعذر إرسال التنبيه:", error.message);
+  return !error;
+}
+
+function fillAlertOptions() {
+  const select = document.getElementById("alert_employee");
+  if (!select) return;
+  select.replaceChildren(new Option("اختر الموظف", ""));
+  employeesList.forEach((emp) => select.add(new Option(emp.full_name, emp.id)));
+}
+
+async function sendAlert(event) {
+  event.preventDefault();
+
+  const employeeId = document.getElementById("alert_employee").value;
+  const message = document.getElementById("alert_message").value.trim();
+
+  if (!employeeId || !message) {
+    alert("اختر الموظف واكتب نص التنبيه");
+    return;
+  }
+
+  if (await notifyEmployee(employeeId, message)) {
+    alert("تم إرسال التنبيه");
+    event.target.reset();
+  } else {
+    alert("تعذر إرسال التنبيه");
+  }
+}
+
 // ---------- بونص الموظف (يدوي) ----------
 function fillBonusOptions() {
   const select = document.getElementById("bonus_employee");
@@ -266,19 +360,18 @@ async function saveBonus(event) {
     return;
   }
 
-  // القيمة الجديدة بتستبدل القديمة
+  // القيمة الجديدة بتتحفظ مخفية لحد ما المدير يدوس "إظهار للموظف"
   const { data, error } = await db
-    .from("employees")
-    .update({ manual_bonus: value })
-    .eq("id", employeeId)
-    .select("id");
+    .from("bonus_drafts")
+    .upsert({ employee_id: employeeId, amount: value, year: new Date().getFullYear() })
+    .select("employee_id");
 
   if (error || !data || data.length === 0) {
     alert("تعذر حفظ البونص: " + (error ? error.message : "ليس لديك صلاحية"));
     return;
   }
 
-  alert("تم حفظ البونص");
+  alert("تم حفظ البونص، ومش ظاهر للموظف لسه");
   event.target.reset();
   await loadAdminDashboard();
 }
@@ -374,6 +467,8 @@ async function saveEmployeeEdit(event) {
     return;
   }
 
+  const jobChanged = job_title !== (emp?.job_title || null);
+
   const { data, error } = await db
     .from("employees")
     .update({ job_title })
@@ -396,6 +491,13 @@ async function saveEmployeeEdit(event) {
       alert("المرتب متحفظش: " + salaryError.message);
       return;
     }
+  }
+
+  if (effectiveDate) {
+    await notifyEmployee(employeeId, `تم تحديث مرتبك الأساسي إلى ${base_salary} جنيه بداية من ${effectiveDate}`);
+  }
+  if (jobChanged && job_title) {
+    await notifyEmployee(employeeId, `تم تحديث وظيفتك إلى: ${job_title}`);
   }
 
   alert("تم حفظ التعديل");
@@ -782,6 +884,8 @@ async function handleAddPermissionHours(event) {
     return;
   }
 
+  await notifyEmployee(selectedEmp.id, `تم تسجيل ${addedHours} ساعة إذن / تأخير عليك`);
+
   closePermissionModal();
   alert("تم تحديث ساعات الإذن/التأخير بنجاح.");
   await loadAdminDashboard();
@@ -895,6 +999,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const editSelect = document.getElementById("edit_employee");
   if (editSelect) editSelect.addEventListener("change", fillEditFields);
+
+  const alertForm = document.getElementById("alertForm");
+  if (alertForm) alertForm.addEventListener("submit", sendAlert);
 
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);

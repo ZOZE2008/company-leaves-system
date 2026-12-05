@@ -150,7 +150,7 @@
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
       <h2 class="section-title">إضافة بونص لموظف</h2>
-      <p style="color: var(--text-secondary);">المبلغ الجديد يستبدل القديم. اكتب صفر للإلغاء. يتصفّر تلقائياً مع السنة الجديدة.</p>
+      <p style="color: var(--text-secondary);">المبلغ الجديد بيتحفظ مخفي لحد ما تدوس «إظهار للموظف». اكتب صفر للإلغاء.</p>
     </div>
     <form id="bonusForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
       <div>
@@ -163,6 +163,27 @@
       </div>
       <div>
         <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ البونص</button>
+      </div>
+    </form>
+    <div id="pendingBonuses"></div>
+  </div>
+
+  <!-- إرسال تنبيه لموظف -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">إرسال تنبيه لموظف</h2>
+    </div>
+    <form id="alertForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="alert_employee">الموظف</label>
+        <select id="alert_employee" required></select>
+      </div>
+      <div>
+        <label for="alert_message">نص التنبيه</label>
+        <input type="text" id="alert_message" maxlength="300" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">إرسال التنبيه</button>
       </div>
     </form>
   </div>
@@ -522,6 +543,7 @@
     const ACTIVE_STATUSES = new Set(["active", "نشط"]);
     const EMPLOYEE_SELECT_IDS = [
       "bonus_employee",
+      "alert_employee",
       "leave_employee",
       "leaveEmployeeSelect",
       "permissionEmployeeSelect"

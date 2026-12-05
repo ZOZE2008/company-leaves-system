@@ -293,66 +293,76 @@ async function loadNotifications(employeeId) {
         return;
     }
 
-    // لو مفيش تنبيه غير مقروء من القاعدة، اعرض تحذير الرصيد الحالي
-    const hasUnread = (notifications || []).some(n => !n.is_read);
+    const list = notifications || [];
+    const hasUnread = list.some(n => !n.is_read);
+    const isLimitAlert = (n) => /حد التنبيه|تجاوزت رصيد/.test(n.message || "");
 
-    if (usageWarning && !hasUnread) {
-        const warningItem = document.createElement("li");
-        warningItem.textContent = "⚠️ " + usageWarning;
-        notifEl.appendChild(warningItem);
-    }
-
-    if (!notifications || notifications.length === 0) {
-        if (!usageWarning) {
-            notifEl.textContent = "لا توجد تنبيهات حالياً";
-        }
-        return;
-    }
-
-    const unreadCount = notifications.filter(
-        n => n.is_read === false
-    ).length;
-
-    const heading = document.querySelector(
-        "#notifications-box h2"
-    );
-
+    const heading = document.querySelector("#notifications-box h2");
     if (heading) {
         heading.textContent =
-            "🔔 التنبيهات (" + unreadCount + " غير مقروء)";
+            "🔔 التنبيهات (" + list.filter(n => !n.is_read).length + " غير مقروء)";
     }
 
-    notifications.forEach((notification) => {
-        const item = document.createElement("li");
-
-        item.className = notification.is_read
-            ? "notif-item read"
-            : "notif-item";
+    const buildItem = (notification) => {
+        const item = document.createElement("div");
+        item.className = notification.is_read ? "notif-item read" : "notif-item";
 
         const message = document.createElement("span");
-
         message.textContent = notification.message || "تنبيه";
-
         item.appendChild(message);
+
+        if (notification.id === undefined) return item; // تحذير الرصيد الحالي
 
         if (!notification.is_read) {
             const button = document.createElement("button");
-
             button.textContent = "تعليم كمقروء";
-
             button.addEventListener("click", async () => {
                 await markAsRead(notification.id, button, item);
             });
-
             item.appendChild(button);
         } else {
             const label = document.createElement("span");
             label.textContent = " ✓ مقروء";
             item.appendChild(label);
         }
+        return item;
+    };
 
-        notifEl.appendChild(item);
+    const limitAlerts = list.filter(isLimitAlert);
+    const generalAlerts = list.filter(n => !isLimitAlert(n));
+    // لو مفيش تنبيه غير مقروء من القاعدة، اعرض تحذير الرصيد الحالي
+    if (usageWarning && !hasUnread) {
+        limitAlerts.unshift({ message: "⚠️ " + usageWarning });
+    }
+
+    const table = document.createElement("table");
+    table.style.cssText = "width: 100%; table-layout: fixed; border-collapse: collapse;";
+    const headRow = document.createElement("tr");
+    const bodyRow = document.createElement("tr");
+
+    [
+        ["تنبيهات حد الإجازات", limitAlerts, "#fef9c3"],
+        ["تنبيهات عامة", generalAlerts, "#e0f2fe"]
+    ].forEach(([title, items, color]) => {
+        const th = document.createElement("th");
+        th.textContent = title;
+        th.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; background: " + color + ";";
+        headRow.appendChild(th);
+
+        const td = document.createElement("td");
+        td.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; vertical-align: top;";
+        if (items.length === 0) td.textContent = "لا توجد تنبيهات";
+        items.forEach(n => td.appendChild(buildItem(n)));
+        bodyRow.appendChild(td);
     });
+
+    table.appendChild(headRow);
+    table.appendChild(bodyRow);
+
+    const wrapper = document.createElement("li");
+    wrapper.style.cssText = "list-style: none; display: block;";
+    wrapper.appendChild(table);
+    notifEl.appendChild(wrapper);
 }
 
 // 10. تحديث التنبيه إلى مقروء
