@@ -267,36 +267,46 @@ async function applyHiddenBonuses() {
   });
 }
 
+// كل موظف عنده بونص، وجنبه زرار إظهار أو إخفاء
 function renderPendingBonuses() {
   const box = document.getElementById("pendingBonuses");
   if (!box) return;
   box.replaceChildren();
 
-  employeesList.filter((emp) => emp.bonus_hidden).forEach((emp) => {
+  const withBonus = employeesList.filter((emp) => emp.bonus_hidden || Number(emp.manual_bonus) > 0);
+  if (withBonus.length === 0) {
+    box.textContent = "لا يوجد موظف عنده بونص حالياً";
+    return;
+  }
+
+  withBonus.forEach((emp) => {
     const line = document.createElement("div");
     line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px;";
 
     const text = document.createElement("span");
-    text.textContent = `${emp.full_name}: ${Number(emp.manual_bonus)} جنيه (مخفي عن الموظف)`;
+    const state = emp.bonus_hidden ? "مخفي عن الموظف" : "ظاهر للموظف";
+    text.textContent = `${emp.full_name}: ${Number(emp.manual_bonus)} جنيه (${state})`;
 
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-approve";
-    button.textContent = "إظهار للموظف";
-    button.addEventListener("click", () => publishBonus(emp, button));
+    button.className = emp.bonus_hidden ? "btn btn-approve" : "btn btn-reject";
+    button.textContent = emp.bonus_hidden ? "إظهار للموظف" : "إخفاء عن الموظف";
+    button.addEventListener("click", () => toggleBonus(emp, button));
 
     line.append(text, button);
     box.appendChild(line);
   });
 }
 
-async function publishBonus(emp, button) {
-  if (!confirm(`إظهار البونص (${Number(emp.manual_bonus)} جنيه) للموظف ${emp.full_name}؟`)) return;
+async function toggleBonus(emp, button) {
+  const show = Boolean(emp.bonus_hidden);
+  const action = show ? "إظهار" : "إخفاء";
+  if (!confirm(`${action} البونص (${Number(emp.manual_bonus)} جنيه) للموظف ${emp.full_name}؟`)) return;
   button.disabled = true;
 
-  const { error } = await db.rpc("publish_bonus", { p_employee_id: emp.id });
-  if (error) alert("تعذر إظهار البونص: " + error.message);
-  else alert("البونص ظهر للموظف ووصله إشعار");
+  const { error } = await db.rpc(show ? "publish_bonus" : "hide_bonus", { p_employee_id: emp.id });
+  if (error) alert(`تعذر ${action} البونص: ` + error.message);
+  else alert(show ? "البونص ظهر للموظف ووصله إشعار" : "البونص اتخفى عن الموظف");
 
   await loadAdminDashboard();
 }
