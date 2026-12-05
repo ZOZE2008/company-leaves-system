@@ -324,8 +324,67 @@ async function addEmployee(event) {
   await loadAdminDashboard();
 }
 
+// ---------- إجازات كل موظف مقسمة على شهور السنة ----------
+const MONTH_NAMES = [
+  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+];
+
+// بيرجع { employee_id: [12 رقم] } من الإجازات المقبولة بس
+// الإجازة اللي بتعدي من شهر للتاني، كل يوم فيها بيتحسب في شهره
+function groupLeavesByMonth(leaves, year) {
+  const totals = {};
+
+  leaves.forEach((leave) => {
+    const [y, m, d] = String(leave.start_date || "").split("-").map(Number);
+    if (!y || !m || !d) return;
+
+    const months = totals[leave.employee_id] || (totals[leave.employee_id] = Array(12).fill(0));
+    const daysCount = Number(leave.days_count) || 0;
+
+    for (let i = 0; i < daysCount; i++) {
+      const day = new Date(Date.UTC(y, m - 1, d + i));
+      if (day.getUTCFullYear() === year) months[day.getUTCMonth()] += 1;
+    }
+  });
+
+  return totals;
+}
+
+async function fetchMonthlyLeaves(year) {
+  const pageSize = 1000; // أقصى عدد صفوف Supabase بيرجعه في المرة
+  const leaves = [];
+
+  for (let from = 0; ; from += pageSize) {
+    // بنبدأ من السنة اللي فاتت عشان الإجازة اللي بدأت في ديسمبر وكملت في يناير
+    const { data, error } = await db
+      .from("leaves")
+      .select("id, employee_id, start_date, days_count")
+      .eq("status", "approved")
+      .gte("start_date", `${year - 1}-01-01`)
+      .lte("start_date", `${year}-12-31`)
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    leaves.push(...data);
+    if (data.length < pageSize) break;
+  }
+
+  return groupLeavesByMonth(leaves, year);
+}
+
 // ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
-function exportEmployeesCSV() {
+async function exportEmployeesCSV() {
+  const year = new Date().getFullYear();
+  let monthly;
+  try {
+    monthly = await fetchMonthlyLeaves(year);
+  } catch (error) {
+    alert("تعذر تحميل الإجازات، الملف متصدرش: " + error.message);
+    return;
+  }
+
     const headers = [
     "id",
     "full_name",
@@ -336,7 +395,9 @@ function exportEmployeesCSV() {
     "bonus_min_remaining_days",
     "warning_limit_days",
     "hours_per_leave_day",
-    "manual_bonus"
+    "manual_bonus",
+    // أعمدة الشهور لازم تفضل في الآخر عشان برنامج C++ بيقرأ بالترتيب
+    ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`)
   ];
 
   const rows = employeesList.map((emp) => [
@@ -349,7 +410,8 @@ function exportEmployeesCSV() {
     numOr(companySettings.bonus_min_remaining_days, 5),
     numOr(companySettings.warning_limit_days, 15),
     numOr(companySettings.hours_per_leave_day, 8),
-    Number(emp.manual_bonus ?? 0)
+    Number(emp.manual_bonus ?? 0),
+    ...(monthly[emp.id] || Array(12).fill(0))
   ].join(","));
   // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
   const spacedRows = rows.flatMap((row, index) =>
