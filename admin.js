@@ -286,13 +286,13 @@ function renderPendingBonuses() {
     line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px;";
 
     const text = document.createElement("span");
-    const state = emp.bonus_hidden ? "مخفي عن الموظف" : "ظاهر للموظف";
+    const state = emp.bonus_hidden ? "محجوب عن الموظف" : "منشور للموظف";
     text.textContent = `${emp.full_name}: ${Number(emp.manual_bonus)} جنيه (${state})`;
 
     const button = document.createElement("button");
     button.type = "button";
     button.className = emp.bonus_hidden ? "btn btn-approve" : "btn btn-reject";
-    button.textContent = emp.bonus_hidden ? "إظهار للموظف" : "إخفاء عن الموظف";
+    button.textContent = emp.bonus_hidden ? "نشر للموظف" : "حجب عن الموظف";
     button.addEventListener("click", () => toggleBonus(emp, button));
 
     line.append(text, button);
@@ -302,13 +302,13 @@ function renderPendingBonuses() {
 
 async function toggleBonus(emp, button) {
   const show = Boolean(emp.bonus_hidden);
-  const action = show ? "إظهار" : "إخفاء";
+  const action = show ? "نشر" : "حجب";
   if (!confirm(`${action} البونص (${Number(emp.manual_bonus)} جنيه) للموظف ${emp.full_name}؟`)) return;
   button.disabled = true;
 
   const { error } = await db.rpc(show ? "publish_bonus" : "hide_bonus", { p_employee_id: emp.id });
   if (error) alert(`تعذر ${action} البونص: ` + error.message);
-  else alert(show ? "البونص ظهر للموظف ووصله إشعار" : "البونص اتخفى عن الموظف");
+  else alert(show ? "البونص اتنشر للموظف ووصله إشعار" : "البونص اتحجب عن الموظف");
 
   await loadAdminDashboard();
 }
@@ -459,7 +459,31 @@ async function saveBonus(event) {
     return;
   }
 
-  // القيمة الجديدة بتتحفظ مخفية لحد ما المدير يدوس "إظهار للموظف"
+  const publish = document.getElementById("bonus_visibility").value === "published";
+
+  // لو هيتحجب وفيه بونص منشور للموظف، نحجب القديم الأول
+  if (!publish) {
+    const { data: current, error: currentError } = await db
+      .from("employees")
+      .select("manual_bonus")
+      .eq("id", employeeId)
+      .single();
+
+    if (currentError) {
+      alert("تعذر حفظ البونص: " + currentError.message);
+      return;
+    }
+
+    if (Number(current.manual_bonus) > 0) {
+      const { error: hideError } = await db.rpc("hide_bonus", { p_employee_id: employeeId });
+      if (hideError) {
+        alert("تعذر حجب البونص القديم: " + hideError.message);
+        return;
+      }
+    }
+  }
+
+  // القيمة بتتحفظ محجوبة، ولو المدير اختار النشر بتتنشر بعدها
   const { data, error } = await db
     .from("bonus_drafts")
     .upsert({ employee_id: employeeId, amount: value, year: new Date().getFullYear() })
@@ -470,7 +494,16 @@ async function saveBonus(event) {
     return;
   }
 
-  alert("تم حفظ البونص، ومش ظاهر للموظف لسه");
+  if (publish) {
+    const { error: publishError } = await db.rpc("publish_bonus", { p_employee_id: employeeId });
+    if (publishError) {
+      alert("البونص اتحفظ محجوب، لكن تعذر نشره: " + publishError.message);
+      await loadAdminDashboard();
+      return;
+    }
+  }
+
+  alert(publish ? "تم حفظ البونص ونشره للموظف" : "تم حفظ البونص وهو محجوب عن الموظف");
   event.target.reset();
   await loadAdminDashboard();
 }
