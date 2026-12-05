@@ -457,16 +457,12 @@
         }
 
         if (empRecord && targetEmpId) {
-          const newUsedDays = (Number(empRecord.used_days) || 0) + targetDays;
-          const newRemainingDays = Math.max(0, (Number(empRecord.remaining_days) || 0) - targetDays);
+         const newUsedDays = (Number(empRecord.used_days) || 0) + targetDays;
 
-          const { error: empUpdateErr } = await supabaseClient
-            .from("employees")
-            .update({
-              used_days: newUsedDays,
-              remaining_days: newRemainingDays
-            })
-            .eq("id", targetEmpId);
+            const { error: empUpdateErr } = await supabaseClient
+              .from("employees")
+              .update({ used_days: newUsedDays })
+              .eq("id", targetEmpId);
 
           if (empUpdateErr) {
             alert("تم قبول الطلب ولكن حدث خطأ في تحديث رصيد الموظف: " + empUpdateErr.message);
