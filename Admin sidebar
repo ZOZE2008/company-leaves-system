@@ -1,0 +1,102 @@
+/* منيو جانبي لصفحة المدير - بيتحمّل في admin.html بس */
+
+.sb-hidden {
+  display: none !important;
+}
+
+body.has-admin-sidebar {
+  padding-right: 250px; /* الصفحة RTL فالمنيو على اليمين */
+}
+
+.admin-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 250px;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: 20px 12px;
+  z-index: 50;
+}
+
+.admin-sidebar-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 0 12px 10px;
+}
+
+.admin-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: right;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.admin-sidebar-link:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.admin-sidebar-link.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-sidebar-icon {
+  width: 22px;
+  text-align: center;
+}
+
+/* موبايل وشاشات صغيرة: المنيو بيبقى شريط أفقي فوق */
+@media (max-width: 900px) {
+  body.has-admin-sidebar {
+    padding-right: 0;
+  }
+
+  .admin-sidebar {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: auto;
+    padding: 8px 10px;
+    border-left: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-sidebar-title {
+    display: none;
+  }
+
+  .admin-sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+  }
+
+  .admin-sidebar-link {
+    width: auto;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+}
