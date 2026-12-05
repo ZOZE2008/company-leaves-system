@@ -151,10 +151,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if (effectiveRemaining < 0) {
                 usageWarning = "تنبيه: تجاوزت رصيد الإجازات، وسيتم خصم مالي";
-            } else if (!eligible && effectiveUsed >= warningLimit) {
-                usageWarning = "تنبيه: وصلت إلى " + effectiveUsed +
-                    " أيام إجازة (حد التنبيه: " + warningLimit + " أيام)";
-            }
+          } else if (!eligible && effectiveRemaining <= warningLimit) {
+                    usageWarning = "تنبيه: متبقي لك " + effectiveRemaining +
+                    " أيام إجازة (حد التنبيه: " + warningLimit + " أيام)"; 
+          }
 
             const netSalary = baseSalary + bonus - deduction;
 

@@ -194,7 +194,7 @@ function calculateEmployeeStats(emp) {
   const bonusEligible = effectiveRemainingDays > bonusMinRemainingDays;
 
   // التحذير لا يظهر لمن استحق البونص
-  if (effectiveUsedDays >= warningLimitDays && !bonusEligible) {
+if (effectiveRemainingDays <= warningLimitDays && !bonusEligible) {
     badges.push("تجاوز حد التنبيه");
   }
 
