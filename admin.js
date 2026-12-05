@@ -283,6 +283,50 @@ async function saveBonus(event) {
   await loadAdminDashboard();
 }
 
+// ---------- مرتب كل موظف في كل شهر ----------
+async function fetchSalaryHistory() {
+  const pageSize = 1000;
+  const history = [];
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from("salary_history")
+      .select("id, employee_id, salary, effective_date, original_salary")
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    history.push(...data);
+    if (data.length < pageSize) break;
+  }
+
+  return history;
+}
+
+// 12 خانة: المرتب الجديد بيتحسب من الشهر اللي فيه تاريخه، والشهور اللي لسه مجتش فاضية
+function monthlySalaries(emp, history, year, today = new Date()) {
+  const changes = history
+    .filter((h) => h.employee_id === emp.id)
+    .sort((a, b) => a.effective_date.localeCompare(b.effective_date));
+
+  return MONTH_NAMES.map((_, month) => {
+    if (new Date(year, month, 1) > today) return "";
+    if (changes.length === 0) return Number(emp.base_salary ?? 0);
+
+    const nextMonth = month === 11
+      ? `${year + 1}-01-01`
+      : `${year}-${String(month + 2).padStart(2, "0")}-01`;
+    const applied = changes.filter((h) => h.effective_date < nextMonth).pop();
+    return Number(applied ? applied.salary : changes[0].original_salary);
+  });
+}
+
+function todayString() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 // ---------- تعديل المرتب والوظيفة ----------
 function fillEditOptions() {
   const select = document.getElementById("edit_employee");
@@ -298,6 +342,9 @@ function fillEditFields() {
   const emp = employeesList.find((e) => String(e.id) === id);
   document.getElementById("edit_salary").value = emp ? numOr(emp.base_salary, 0) : "";
   document.getElementById("edit_job_title").value = emp?.job_title || "";
+  const dateInput = document.getElementById("edit_salary_date");
+  dateInput.value = "";
+  dateInput.max = todayString();
 }
 
 async function saveEmployeeEdit(event) {
@@ -313,15 +360,42 @@ async function saveEmployeeEdit(event) {
     return;
   }
 
+  const effectiveDate = document.getElementById("edit_salary_date").value;
+  const emp = employeesList.find((e) => String(e.id) === employeeId);
+  const salaryChanged = base_salary !== numOr(emp?.base_salary, 0);
+
+  if (salaryChanged && !effectiveDate) {
+    alert("اكتب تاريخ بداية المرتب الجديد");
+    return;
+  }
+
+  if (effectiveDate > todayString()) {
+    alert("تاريخ المرتب مينفعش يكون بعد النهارده");
+    return;
+  }
+
   const { data, error } = await db
     .from("employees")
-    .update({ base_salary, job_title })
+    .update({ job_title })
     .eq("id", employeeId)
     .select("id");
 
   if (error || !data || data.length === 0) {
     alert("تعذر حفظ التعديل: " + (error ? error.message : "ليس لديك صلاحية"));
     return;
+  }
+
+  if (effectiveDate) {
+    const { error: salaryError } = await db.rpc("change_salary", {
+      p_employee_id: employeeId,
+      p_salary: base_salary,
+      p_date: effectiveDate
+    });
+
+    if (salaryError) {
+      alert("المرتب متحفظش: " + salaryError.message);
+      return;
+    }
   }
 
   alert("تم حفظ التعديل");
@@ -427,10 +501,12 @@ async function fetchMonthlyLeaves(year) {
 async function exportEmployeesCSV() {
   const year = new Date().getFullYear();
   let monthly;
+  let salaryHistory;
   try {
     monthly = await fetchMonthlyLeaves(year);
+    salaryHistory = await fetchSalaryHistory();
   } catch (error) {
-    alert("تعذر تحميل الإجازات، الملف متصدرش: " + error.message);
+    alert("تعذر تحميل البيانات، الملف متصدرش: " + error.message);
     return;
   }
 
@@ -447,7 +523,8 @@ async function exportEmployeesCSV() {
     "manual_bonus",
     // أعمدة الشهور لازم تفضل في الآخر عشان برنامج C++ بيقرأ بالترتيب
     ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`),
-    "الوظيفة"
+    "الوظيفة",
+    ...MONTH_NAMES.map((month) => `مرتب ${month} ${year}`)
   ];
 
   const rows = employeesList.map((emp) => [
@@ -462,7 +539,8 @@ async function exportEmployeesCSV() {
     numOr(companySettings.hours_per_leave_day, 8),
     Number(emp.manual_bonus ?? 0),
     ...(monthly[emp.id] || Array(12).fill(0)),
-    protectCsvText(emp.job_title).replace(/[",\r\n]/g, " ")
+    protectCsvText(emp.job_title).replace(/[",\r\n]/g, " "),
+    ...monthlySalaries(emp, salaryHistory, year)
   ].join(","));
   // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
   const spacedRows = rows.flatMap((row, index) =>
