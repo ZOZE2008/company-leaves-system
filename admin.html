@@ -456,19 +456,7 @@
           empRecord = emp || null;
         }
 
-        if (empRecord && targetEmpId) {
-         const newUsedDays = (Number(empRecord.used_days) || 0) + targetDays;
-
-            const { error: empUpdateErr } = await supabaseClient
-              .from("employees")
-              .update({ used_days: newUsedDays })
-              .eq("id", targetEmpId);
-
-          if (empUpdateErr) {
-            alert("تم قبول الطلب ولكن حدث خطأ في تحديث رصيد الموظف: " + empUpdateErr.message);
-            return;
-          }
-        }
+        // المستهلك بتحدّثه قاعدة البيانات تلقائياً (handle_new_leave)
 
         alert("تم قبول الطلب وتحديث الرصيد بنجاح");
         if (typeof loadAdminDashboard === "function") {
