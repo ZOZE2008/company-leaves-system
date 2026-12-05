@@ -88,7 +88,7 @@ async function loadAdminDashboard() {
 
   const { data: empData, error: empError } = await db
     .from("employees")
-    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus")
+    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus, job_title")
     .order("id", { ascending: true });
 
   if (empError) {
@@ -99,6 +99,7 @@ async function loadAdminDashboard() {
   employeesList = empData || [];
 fillSettingsForm();
 fillBonusOptions();
+fillEditOptions();
 populateLeaveEmployeesDropdown();
 renderEmployeesTable();
 }
@@ -229,6 +230,7 @@ function renderEmployeesTable() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(emp.full_name)}</td>
+      <td>${escapeHtml(emp.job_title || "-")}</td>
       <td>${Number(emp.total_annual_days) || 0}</td>
       <td>${stats.effectiveUsedDays}</td>
       <td>${stats.effectiveRemainingDays}</td>
@@ -281,6 +283,51 @@ async function saveBonus(event) {
   await loadAdminDashboard();
 }
 
+// ---------- تعديل المرتب والوظيفة ----------
+function fillEditOptions() {
+  const select = document.getElementById("edit_employee");
+  if (!select) return;
+  select.replaceChildren(new Option("اختر الموظف", ""));
+  employeesList.forEach((emp) => select.add(new Option(emp.full_name, emp.id)));
+  fillEditFields();
+}
+
+// لما تختار موظف بنعرض بياناته الحالية عشان تعدل عليها
+function fillEditFields() {
+  const id = document.getElementById("edit_employee").value;
+  const emp = employeesList.find((e) => String(e.id) === id);
+  document.getElementById("edit_salary").value = emp ? numOr(emp.base_salary, 0) : "";
+  document.getElementById("edit_job_title").value = emp?.job_title || "";
+}
+
+async function saveEmployeeEdit(event) {
+  event.preventDefault();
+
+  const employeeId = document.getElementById("edit_employee").value;
+  const rawSalary = document.getElementById("edit_salary").value;
+  const base_salary = Number(rawSalary);
+  const job_title = document.getElementById("edit_job_title").value.trim() || null;
+
+  if (!employeeId || rawSalary === "" || !Number.isFinite(base_salary) || base_salary < 0) {
+    alert("اختر الموظف واكتب مرتب صحيح");
+    return;
+  }
+
+  const { data, error } = await db
+    .from("employees")
+    .update({ base_salary, job_title })
+    .eq("id", employeeId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
+    alert("تعذر حفظ التعديل: " + (error ? error.message : "ليس لديك صلاحية"));
+    return;
+  }
+
+  alert("تم حفظ التعديل");
+  await loadAdminDashboard();
+}
+
 // ---------- الخطوة 3أ: إضافة موظف جديد ----------
 async function addEmployee(event) {
   event.preventDefault();
@@ -293,6 +340,7 @@ async function addEmployee(event) {
   const full_name = document.getElementById("full_name").value.trim();
   const email = document.getElementById("email").value.trim();
   const role = document.getElementById("role").value;
+  const job_title = document.getElementById("job_title").value.trim() || null;
   const total_annual_days = Number(document.getElementById("total_annual_days").value) || 0;
   const base_salary = Number(document.getElementById("base_salary").value) || 0;
   const permission_hours = Number(document.getElementById("permission_hours")?.value) || 0;
@@ -311,7 +359,8 @@ async function addEmployee(event) {
         role,
         total_annual_days,
         base_salary,
-        permission_hours
+        permission_hours,
+        job_title
       }
     ]);
 
@@ -397,7 +446,8 @@ async function exportEmployeesCSV() {
     "hours_per_leave_day",
     "manual_bonus",
     // أعمدة الشهور لازم تفضل في الآخر عشان برنامج C++ بيقرأ بالترتيب
-    ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`)
+    ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`),
+    "الوظيفة"
   ];
 
   const rows = employeesList.map((emp) => [
@@ -411,7 +461,8 @@ async function exportEmployeesCSV() {
     numOr(companySettings.warning_limit_days, 15),
     numOr(companySettings.hours_per_leave_day, 8),
     Number(emp.manual_bonus ?? 0),
-    ...(monthly[emp.id] || Array(12).fill(0))
+    ...(monthly[emp.id] || Array(12).fill(0)),
+    protectCsvText(emp.job_title).replace(/[",\r\n]/g, " ")
   ].join(","));
   // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
   const spacedRows = rows.flatMap((row, index) =>
@@ -760,6 +811,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const bonusForm = document.getElementById("bonusForm");
   if (bonusForm) bonusForm.addEventListener("submit", saveBonus);
+
+  const editForm = document.getElementById("editEmployeeForm");
+  if (editForm) editForm.addEventListener("submit", saveEmployeeEdit);
+
+  const editSelect = document.getElementById("edit_employee");
+  if (editSelect) editSelect.addEventListener("change", fillEditFields);
 
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);

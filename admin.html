@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -65,6 +66,10 @@
         </select>
       </div>
       <div>
+        <label for="job_title">الوظيفة</label>
+        <input type="text" id="job_title" placeholder="مثال: محاسب" />
+      </div>
+      <div>
         <label for="total_annual_days">الرصيد الكلي</label>
         <input type="number" id="total_annual_days" value="21" min="0" required />
       </div>
@@ -97,6 +102,7 @@
         <thead>
           <tr>
             <th>الاسم</th>
+            <th>الوظيفة</th>
             <th>الرصيد الكلي</th>
             <th>المستهلك</th>
             <th>المتبقي</th>
@@ -111,6 +117,30 @@
         </tbody>
       </table>
     </div>
+  </div>
+
+  <!-- تعديل المرتب والوظيفة -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">تعديل بيانات موظف</h2>
+    </div>
+    <form id="editEmployeeForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="edit_employee">الموظف</label>
+        <select id="edit_employee" required></select>
+      </div>
+      <div>
+        <label for="edit_salary">الراتب الأساسي</label>
+        <input type="number" id="edit_salary" min="0" step="0.01" required />
+      </div>
+      <div>
+        <label for="edit_job_title">الوظيفة</label>
+        <input type="text" id="edit_job_title" placeholder="مثال: محاسب" />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ التعديل</button>
+      </div>
+    </form>
   </div>
 
   <!-- بونص موظف (يدوي) -->
@@ -621,3 +651,4 @@
 </script>
 </body>
 </html>
+```
