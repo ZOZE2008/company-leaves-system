@@ -387,17 +387,20 @@ async function loadNotificationLog() {
     return;
   }
 
-  box.replaceChildren();
-  if (!data || data.length === 0) {
-    box.textContent = "لا توجد تنبيهات لهذا الموظف";
-    return;
-  }
+  // حساب المدير بيوصله نسخ عن موظفين تانيين، فبنعرض اللي يخص الموظف المختار بس
+  const name = (select.selectedOptions[0]?.textContent || "").trim().toLowerCase();
+  const aboutOther = (message) =>
+    /الموظف .+ (مؤهل للبونص|وصل إلى|تجاوز)/.test(message) &&
+    !(message.toLowerCase() + " ").match(new RegExp(
+      "الموظف " + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[ :]"));
+  const notes = (data || []).filter((note) => !aboutOther(note.message || ""));
+  const isLimitAlert = (note) => /حد التنبيه|تجاوزت رصيد/.test(note.message || "");
 
-  data.forEach((note) => {
+  const buildItem = (note) => {
     const line = document.createElement("div");
-    line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e5e7eb;";
+    line.style.cssText = "padding: 10px 0; border-bottom: 1px solid #e5e7eb;";
 
-    const text = document.createElement("span");
+    const text = document.createElement("div");
     const date = note.created_at ? new Date(note.created_at).toLocaleDateString("ar-EG") : "-";
     const state = (note.is_read ? "مقروء" : "غير مقروء") +
       (note.hidden_by_employee ? "، الموظف أخفاه" : "");
@@ -407,11 +410,34 @@ async function loadNotificationLog() {
     button.type = "button";
     button.className = "btn btn-reject";
     button.textContent = "حذف";
+    button.style.marginTop = "8px";
     button.addEventListener("click", () => deleteNotification(note.id, button));
 
     line.append(text, button);
-    box.appendChild(line);
+    return line;
+  };
+
+  const table = document.createElement("table");
+  table.style.cssText = "width: 100%; table-layout: fixed; border-collapse: collapse;";
+  const headRow = table.insertRow();
+  const bodyRow = table.insertRow();
+
+  [
+    ["تنبيهات حد الإجازات", notes.filter(isLimitAlert), "#fef9c3"],
+    ["تنبيهات اخرى", notes.filter((note) => !isLimitAlert(note)), "#e0f2fe"]
+  ].forEach(([title, items, color]) => {
+    const th = document.createElement("th");
+    th.textContent = title;
+    th.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; background: " + color + ";";
+    headRow.appendChild(th);
+
+    const td = bodyRow.insertCell();
+    td.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; vertical-align: top; text-align: center;";
+    if (items.length === 0) td.textContent = "لا توجد تنبيهات";
+    items.forEach((note) => td.appendChild(buildItem(note)));
   });
+
+  box.replaceChildren(table);
 }
 
 // حذف نهائي: التنبيه بيتمسح من عند المدير والموظف
