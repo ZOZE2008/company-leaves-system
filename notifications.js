@@ -23,7 +23,7 @@
       const permission = await Notification.requestPermission();
       if (permission === "granted") {
         button.remove();
-        show("تم تفعيل الإشعارات", "هتوصلك طول ما الموقع مفتوح", "enabled");
+        show("تم تفعيل الإشعارات", "", "enabled");
         check();
       } else {
         alert("الإشعارات مقفولة. افتحها من علامة القفل جنب عنوان الموقع.");
