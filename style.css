@@ -1,4 +1,4 @@
- :root {
+:root {
   --bg-body: #f5f7fa;
   --bg-surface: #ffffff;
   --bg-subtle: #f8fafc;
@@ -362,6 +362,8 @@ body {
   .actions-cell .btn {
     width: auto;
   }
+}
+
 /* ===== Employee Dashboard ===== */
 
 .employee-dashboard {
@@ -411,4 +413,48 @@ body {
   border-radius: 8px;
   border: 1px solid var(--border);
 }
+
+/* ===== تكبير الواجهة (كل الصفحات) ===== */
+html { font-size: 112.5%; } /* 18px بدل 16px - غيّر الرقم لو عايزه أكبر أو أصغر */
+
+.container { max-width: 1500px; }
+.employee-dashboard { max-width: 1250px; }
+
+.card, .form-section, .table-section { padding: 28px; }
+.site-title { font-size: 1.6rem; }
+.section-title { font-size: 1.35rem; }
+
+label, .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 1rem;
+  font-weight: 600;
 }
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.12);
+}
+
+.btn { padding: 12px 22px; font-size: 1rem; }
+.btn-sm { padding: 8px 14px; font-size: 0.95rem; }
+
+.employees-table, .data-table { font-size: 1.05rem; }
+.employees-table th, .employees-table td,
+.data-table th, .data-table td { padding: 16px; }
+
+.status-badge, .badge { padding: 5px 14px; font-size: 0.92rem; }
