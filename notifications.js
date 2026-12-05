@@ -103,6 +103,7 @@
         .select("id, message")
         .eq("employee_id", employeeId)
         .eq("is_read", false)
+        .eq("hidden_by_employee", false)
     );
     const decided = await rows(
       supabaseClient

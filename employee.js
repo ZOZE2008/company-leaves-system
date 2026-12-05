@@ -283,6 +283,7 @@ async function loadNotifications(employeeId) {
         .from("notifications")
         .select("*")
         .eq("employee_id", employeeId)
+        .eq("hidden_by_employee", false)
         .order("created_at", { ascending: false });
 
     notifEl.replaceChildren();
@@ -312,6 +313,14 @@ async function loadNotifications(employeeId) {
         item.appendChild(message);
 
         if (notification.id === undefined) return item; // تحذير الرصيد الحالي
+
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.textContent = "✕";
+        closeButton.title = "إخفاء التنبيه";
+        closeButton.setAttribute("aria-label", "إخفاء التنبيه");
+        closeButton.addEventListener("click", () => hideNotification(notification.id, closeButton));
+        item.appendChild(closeButton);
 
         if (!notification.is_read) {
             const button = document.createElement("button");
@@ -363,6 +372,22 @@ async function loadNotifications(employeeId) {
     wrapper.style.cssText = "list-style: none; display: block;";
     wrapper.appendChild(table);
     notifEl.appendChild(wrapper);
+}
+
+// إخفاء التنبيه من صفحة الموظف بس (بيفضل ظاهر عند المدير)
+async function hideNotification(notifId, button) {
+    button.disabled = true;
+
+    const { error } = await sb.rpc("hide_my_notification", { p_id: String(notifId) });
+
+    if (error) {
+        console.error("Hide notification error:", error);
+        button.disabled = false;
+        alert("تعذر إخفاء التنبيه");
+        return;
+    }
+
+    await loadNotifications(currentEmployeeId);
 }
 
 // 10. تحديث التنبيه إلى مقروء

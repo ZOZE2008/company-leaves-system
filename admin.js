@@ -105,6 +105,8 @@ fillBonusOptions();
 fillEditOptions();
 populateLeaveEmployeesDropdown();
 renderEmployeesTable();
+fillNotificationLogOptions();
+await loadNotificationLog();
 }
 // ---------- إعدادات الشركة (المدير) ----------
 function fillSettingsForm() {
@@ -342,10 +344,97 @@ async function sendAlert(event) {
   if (await notifyEmployee(employeeId, message)) {
     alert("تم إرسال التنبيه");
     event.target.reset();
+    await loadNotificationLog();
   } else {
     alert("تعذر إرسال التنبيه");
   }
 }
+
+// ---------- سجل التنبيهات لكل موظف ----------
+function fillNotificationLogOptions() {
+  const select = document.getElementById("log_employee");
+  if (!select) return;
+  const selected = select.value;
+  select.replaceChildren(new Option("اختر الموظف", ""));
+  employeesList.forEach((emp) => select.add(new Option(emp.full_name, emp.id)));
+  select.value = selected;
+}
+
+async function loadNotificationLog() {
+  const select = document.getElementById("log_employee");
+  const box = document.getElementById("notificationLog");
+  if (!select || !box) return;
+
+  const employeeId = select.value;
+  if (!employeeId) {
+    box.textContent = "اختر موظف لعرض تنبيهاته";
+    return;
+  }
+
+  box.textContent = "جاري التحميل...";
+  const { data, error } = await db
+    .from("notifications")
+    .select("id, message, is_read, hidden_by_employee, created_at")
+    .eq("employee_id", employeeId)
+    .order("created_at", { ascending: false });
+
+  // المدير غيّر الموظف أثناء التحميل
+  if (select.value !== employeeId) return;
+
+  if (error) {
+    console.error("خطأ في جلب سجل التنبيهات:", error.message);
+    box.textContent = "تعذر تحميل التنبيهات: " + error.message;
+    return;
+  }
+
+  box.replaceChildren();
+  if (!data || data.length === 0) {
+    box.textContent = "لا توجد تنبيهات لهذا الموظف";
+    return;
+  }
+
+  data.forEach((note) => {
+    const line = document.createElement("div");
+    line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e5e7eb;";
+
+    const text = document.createElement("span");
+    const date = note.created_at ? new Date(note.created_at).toLocaleDateString("ar-EG") : "-";
+    const state = (note.is_read ? "مقروء" : "غير مقروء") +
+      (note.hidden_by_employee ? "، الموظف أخفاه" : "");
+    text.textContent = `${note.message} (${date} - ${state})`;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-reject";
+    button.textContent = "حذف";
+    button.addEventListener("click", () => deleteNotification(note.id, button));
+
+    line.append(text, button);
+    box.appendChild(line);
+  });
+}
+
+// حذف نهائي: التنبيه بيتمسح من عند المدير والموظف
+async function deleteNotification(notificationId, button) {
+  if (!confirm("حذف التنبيه نهائياً من عندك ومن عند الموظف؟")) return;
+  button.disabled = true;
+
+  const { data, error } = await db
+    .from("notifications")
+    .delete()
+    .eq("id", notificationId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
+    alert("تعذر حذف التنبيه: " + (error ? error.message : "ليس لديك صلاحية"));
+  }
+
+  await loadNotificationLog();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("log_employee")?.addEventListener("change", loadNotificationLog);
+});
 
 // ---------- بونص الموظف (يدوي) ----------
 function fillBonusOptions() {
