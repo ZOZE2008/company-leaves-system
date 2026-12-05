@@ -16,6 +16,7 @@
         <p style="color: var(--text-secondary);">إدارة الموظفين، الأرصدة، الرواتب، وتصدير CSV</p>
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="exportExcelBtn" class="btn btn-approve">تصدير Excel</button>
         <button type="button" id="exportCsvBtn" class="btn btn-approve">تصدير بيانات الرواتب (CSV)</button>
         <button type="button" id="logoutBtn" class="btn btn-reject">تسجيل الخروج</button>
       </div>
@@ -150,7 +151,7 @@
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
       <h2 class="section-title">إضافة بونص لموظف</h2>
-      <p style="color: var(--text-secondary);">اختار البونص يتنشر للموظف أو يتحجب عنه، وتقدر تغيّر ده في أي وقت. اكتب صفر للإلغاء.</p>
+      <p style="color: var(--text-secondary);">اختار البونص يتنشر للموظف أو يتحجب عنه، وتقدر تغيّر ده في أي وقت. اكتب صفر لحذف بونص الشهر المختار.</p>
     </div>
     <form id="bonusForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
       <div>
@@ -160,6 +161,10 @@
       <div>
         <label for="bonus_value">مبلغ البونص</label>
         <input type="number" id="bonus_value" min="0" step="0.01" required />
+      </div>
+      <div>
+        <label for="bonus_month">شهر البونص</label>
+        <select id="bonus_month" required></select>
       </div>
       <div>
         <label for="bonus_visibility">حالة البونص عند الموظف</label>

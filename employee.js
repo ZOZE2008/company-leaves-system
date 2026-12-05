@@ -135,7 +135,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const dailyRate = baseSalary / 30;
 
-            const bonus = Number(emp.manual_bonus) || 0;
+            const today = new Date();
+            const { data: monthBonus } = await sb
+                .from("monthly_bonuses")
+                .select("amount")
+                .eq("employee_id", emp.id)
+                .eq("year", today.getFullYear())
+                .eq("month", today.getMonth() + 1)
+                .eq("published", true)
+                .maybeSingle();
+            const bonus = Number(monthBonus?.amount) || 0; // بونص الشهر الحالي المنشور
             let deduction = 0;
             let status = "غير مؤهل للبونص حالياً";
 

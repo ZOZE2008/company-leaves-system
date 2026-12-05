@@ -97,8 +97,8 @@ async function loadAdminDashboard() {
   }
 
   employeesList = empData || [];
-  await applyHiddenBonuses();
-renderPendingBonuses();
+    await loadMonthlyBonuses();
+renderBonusList();
 fillAlertOptions();
 fillSettingsForm();
 fillBonusOptions();
@@ -248,69 +248,89 @@ function renderEmployeesTable() {
   });
 }
 
-// ---------- البونص المخفي ----------
-// المدير بيشوف البونص الجديد في الجدول والملف، والموظف لأ لحد ما يتعمله "إظهار"
-async function applyHiddenBonuses() {
+// ---------- البونص الشهري ----------
+// صافي الراتب في الجدول بيحسب بونص الشهر الحالي (منشور أو محجوب)
+let monthlyBonuses = [];
+
+async function loadMonthlyBonuses() {
   const { data, error } = await db
-    .from("bonus_drafts")
-    .select("employee_id, amount")
-    .eq("year", new Date().getFullYear());
+    .from("monthly_bonuses")
+    .select("employee_id, year, month, amount, published")
+    .eq("year", new Date().getFullYear())
+    .order("month", { ascending: true });
 
   if (error) {
-    console.error("خطأ في جلب البونص المخفي:", error.message);
-    return;
+    console.error("خطأ في جلب البونص الشهري:", error.message);
+    monthlyBonuses = [];
+  } else {
+    monthlyBonuses = data || [];
   }
 
-  (data || []).forEach((draft) => {
-    const emp = employeesList.find((e) => e.id === draft.employee_id);
-    if (!emp) return;
-    emp.manual_bonus = draft.amount;
-    emp.bonus_hidden = true;
+  const month = new Date().getMonth() + 1;
+  employeesList.forEach((emp) => {
+    const current = monthlyBonuses.find((b) => b.employee_id === emp.id && b.month === month);
+    emp.manual_bonus = current ? Number(current.amount) : 0;
   });
 }
 
-// كل موظف عنده بونص، وجنبه زرار إظهار أو إخفاء
-function renderPendingBonuses() {
+function renderBonusList() {
   const box = document.getElementById("pendingBonuses");
   if (!box) return;
   box.replaceChildren();
 
-  const withBonus = employeesList.filter((emp) => emp.bonus_hidden || Number(emp.manual_bonus) > 0);
-  if (withBonus.length === 0) {
-    box.textContent = "لا يوجد موظف عنده بونص حالياً";
+  if (monthlyBonuses.length === 0) {
+    box.textContent = "لا يوجد بونص مسجل السنة دي";
     return;
   }
 
-  withBonus.forEach((emp) => {
+  monthlyBonuses.forEach((bonus) => {
+    const emp = employeesList.find((e) => e.id === bonus.employee_id);
+    if (!emp) return;
+
     const line = document.createElement("div");
     line.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px;";
 
     const text = document.createElement("span");
-    const state = emp.bonus_hidden ? "محجوب عن الموظف" : "منشور للموظف";
-    text.textContent = `${emp.full_name}: ${Number(emp.manual_bonus)} جنيه (${state})`;
+    const state = bonus.published ? "منشور للموظف" : "محجوب عن الموظف";
+    text.textContent = `${emp.full_name}: ${Number(bonus.amount)} جنيه على شهر ${MONTH_NAMES[bonus.month - 1]} ${bonus.year} (${state})`;
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = emp.bonus_hidden ? "btn btn-approve" : "btn btn-reject";
-    button.textContent = emp.bonus_hidden ? "نشر للموظف" : "حجب عن الموظف";
-    button.addEventListener("click", () => toggleBonus(emp, button));
+    const actions = document.createElement("span");
+    actions.style.cssText = "display: flex; gap: 8px;";
 
-    line.append(text, button);
+    const addButton = (label, className, amount, publish, question) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = className;
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        if (!confirm(question)) return;
+        button.disabled = true;
+        await setMonthlyBonus(bonus.employee_id, bonus.year, bonus.month, amount, publish);
+        await loadAdminDashboard();
+      });
+      actions.appendChild(button);
+    };
+
+    const label = bonus.published ? "حجب عن الموظف" : "نشر للموظف";
+    addButton(label, bonus.published ? "btn" : "btn btn-approve", Number(bonus.amount), !bonus.published, `${label}؟`);
+    addButton("حذف", "btn btn-reject", 0, false, "حذف البونص ده؟");
+
+    line.append(text, actions);
     box.appendChild(line);
   });
 }
 
-async function toggleBonus(emp, button) {
-  const show = Boolean(emp.bonus_hidden);
-  const action = show ? "نشر" : "حجب";
-  if (!confirm(`${action} البونص (${Number(emp.manual_bonus)} جنيه) للموظف ${emp.full_name}؟`)) return;
-  button.disabled = true;
+async function setMonthlyBonus(employeeId, year, month, amount, publish) {
+  const { error } = await db.rpc("set_monthly_bonus", {
+    p_employee_id: employeeId,
+    p_year: year,
+    p_month: month,
+    p_amount: amount,
+    p_publish: publish
+  });
 
-  const { error } = await db.rpc(show ? "publish_bonus" : "hide_bonus", { p_employee_id: emp.id });
-  if (error) alert(`تعذر ${action} البونص: ` + error.message);
-  else alert(show ? "البونص اتنشر للموظف ووصله إشعار" : "البونص اتحجب عن الموظف");
-
-  await loadAdminDashboard();
+  if (error) alert("تعذر حفظ البونص: " + error.message);
+  return !error;
 }
 
 // ---------- تنبيهات المدير للموظف ----------
@@ -467,69 +487,34 @@ function fillBonusOptions() {
   const select = document.getElementById("bonus_employee");
   if (!select) return;
   select.replaceChildren(new Option("اختر الموظف", ""));
-  employeesList.forEach((emp) => {
-    const current = Number(emp.manual_bonus) || 0;
-    select.add(new Option(`${emp.full_name} (البونص الحالي: ${current})`, emp.id));
-  });
+  employeesList.forEach((emp) => select.add(new Option(emp.full_name, emp.id)));
+
+  const monthSelect = document.getElementById("bonus_month");
+  if (monthSelect && monthSelect.options.length === 0) {
+    const year = new Date().getFullYear();
+    MONTH_NAMES.forEach((name, i) => monthSelect.add(new Option(`${name} ${year}`, i + 1)));
+    monthSelect.value = new Date().getMonth() + 1;
+  }
 }
 
 async function saveBonus(event) {
   event.preventDefault();
 
   const employeeId = document.getElementById("bonus_employee").value;
+  const month = Number(document.getElementById("bonus_month").value);
   const rawValue = document.getElementById("bonus_value").value;
   const value = Number(rawValue);
 
-  if (!employeeId || rawValue === "" || !Number.isFinite(value) || value < 0) {
-    alert("اختر الموظف واكتب مبلغ صحيح (صفر لإلغاء البونص)");
+  if (!employeeId || !month || rawValue === "" || !Number.isFinite(value) || value < 0) {
+    alert("اختر الموظف والشهر واكتب مبلغ صحيح (صفر لحذف بونص الشهر)");
     return;
   }
 
   const publish = document.getElementById("bonus_visibility").value === "published";
+  if (!(await setMonthlyBonus(employeeId, new Date().getFullYear(), month, value, publish))) return;
 
-  // لو هيتحجب وفيه بونص منشور للموظف، نحجب القديم الأول
-  if (!publish) {
-    const { data: current, error: currentError } = await db
-      .from("employees")
-      .select("manual_bonus")
-      .eq("id", employeeId)
-      .single();
-
-    if (currentError) {
-      alert("تعذر حفظ البونص: " + currentError.message);
-      return;
-    }
-
-    if (Number(current.manual_bonus) > 0) {
-      const { error: hideError } = await db.rpc("hide_bonus", { p_employee_id: employeeId });
-      if (hideError) {
-        alert("تعذر حجب البونص القديم: " + hideError.message);
-        return;
-      }
-    }
-  }
-
-  // القيمة بتتحفظ محجوبة، ولو المدير اختار النشر بتتنشر بعدها
-  const { data, error } = await db
-    .from("bonus_drafts")
-    .upsert({ employee_id: employeeId, amount: value, year: new Date().getFullYear() })
-    .select("employee_id");
-
-  if (error || !data || data.length === 0) {
-    alert("تعذر حفظ البونص: " + (error ? error.message : "ليس لديك صلاحية"));
-    return;
-  }
-
-  if (publish) {
-    const { error: publishError } = await db.rpc("publish_bonus", { p_employee_id: employeeId });
-    if (publishError) {
-      alert("البونص اتحفظ محجوب، لكن تعذر نشره: " + publishError.message);
-      await loadAdminDashboard();
-      return;
-    }
-  }
-
-  alert(publish ? "تم حفظ البونص ونشره للموظف" : "تم حفظ البونص وهو محجوب عن الموظف");
+  alert(value === 0 ? "تم حذف بونص الشهر"
+    : publish ? "تم حفظ البونص ونشره للموظف" : "تم حفظ البونص وهو محجوب عن الموظف");
   event.target.reset();
   await loadAdminDashboard();
 }
@@ -821,6 +806,139 @@ async function exportEmployeesCSV() {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+// ---------- تصدير ملف Excel (.xlsx) ----------
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ -1) >>> 0;
+}
+
+// ملف xlsx عبارة عن zip فيه ملفات XML (من غير ضغط)
+function zipFiles(files) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const directory = [];
+  let offset = 0;
+  const header = (fields) => {
+    const bytes = [];
+    fields.forEach(([value, size]) => {
+      for (let i = 0; i < size; i++) bytes.push((value >>> (8 * i)) & 255);
+    });
+    return new Uint8Array(bytes);
+  };
+
+  Object.entries(files).forEach(([name, text]) => {
+    const nameBytes = encoder.encode(name);
+    const data = encoder.encode(text);
+    const common = [[20, 2], [0, 2], [0, 2], [0, 2], [33, 2], [crc32(data), 4],
+      [data.length, 4], [data.length, 4], [nameBytes.length, 2], [0, 2]];
+    const local = header([[0x04034b50, 4], ...common]);
+    parts.push(local, nameBytes, data);
+    directory.push(header([[0x02014b50, 4], [20, 2], ...common,
+      [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]]), nameBytes);
+    offset += local.length + nameBytes.length + data.length;
+  });
+
+  const size = directory.reduce((sum, part) => sum + part.length, 0);
+  const count = Object.keys(files).length;
+  const end = header([[0x06054b50, 4], [0, 2], [0, 2], [count, 2], [count, 2], [size, 4], [offset, 4], [0, 2]]);
+  return new Blob([...parts, ...directory, end], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+}
+
+// rows: صفوف من خلايا، والخلية ممكن تكون { value, style } (1 = عنوان، 2 = أصفر)
+function buildXlsx(rows) {
+  const columnName = (i) => (i >= 26 ? columnName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+  const clean = (text) => escapeHtml(String(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ""));
+
+  const sheetRows = rows.map((row, r) => `<row r="${r + 1}">` + row.map((cell, c) => {
+    const { value, style = 0 } = cell !== null && typeof cell === "object" ? cell : { value: cell };
+    const ref = `r="${columnName(c)}${r + 1}" s="${style}"`;
+    if (typeof value === "number") return `<c ${ref}><v>${value}</v></c>`;
+    return `<c ${ref} t="inlineStr"><is><t>${clean(value ?? "")}</t></is></c>`;
+  }).join("") + "</row>").join("");
+
+  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const pack = "http://schemas.openxmlformats.org/package/2006";
+  const type = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+  const fill = (color) => `<fill><patternFill patternType="solid"><fgColor rgb="${color}"/></patternFill></fill>`;
+  const xf = (font, fillId) => `<xf numFmtId="0" fontId="${font}" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>`;
+
+  return zipFiles({
+    "[Content_Types].xml": `${xml}<Types xmlns="${pack}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${type}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${type}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${type}.styles+xml"/></Types>`,
+    "_rels/.rels": `${xml}<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `${xml}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="الموظفين" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `${xml}<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml": `${xml}<styleSheet xmlns="${main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("FFDDEBF7")}${fill("FFFFFF00")}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3">${xf(0, 0)}${xf(1, 2)}${xf(1, 3)}</cellXfs></styleSheet>`,
+    "xl/worksheets/sheet1.xml": `${xml}<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="${rows[0].length}" width="18" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`
+  });
+}
+
+async function exportEmployeesExcel() {
+  const year = new Date().getFullYear();
+  let monthly;
+  let salaryHistory;
+  try {
+    monthly = await fetchMonthlyLeaves(year);
+    salaryHistory = await fetchSalaryHistory();
+    await loadMonthlyBonuses();
+  } catch (error) {
+    alert("تعذر تحميل البيانات، الملف متصدرش: " + error.message);
+    return;
+  }
+
+  const headers = [
+    "الاسم", "الوظيفة", "المرتب الأساسي", "الرصيد الكلي", "المستهلك", "المتبقي", "ساعات الأذونات",
+    "إنذار الإجازات",
+    ...MONTH_NAMES.map((m) => `بونص ${m} ${year}`),
+    ...MONTH_NAMES.map((m) => `إجازات ${m} ${year}`),
+    ...MONTH_NAMES.map((m) => `مرتب ${m} ${year}`)
+  ].map((value) => ({ value, style: 1 }));
+
+  const limit = numOr(companySettings.warning_limit_days, 5);
+
+  const rows = employeesList.map((emp) => {
+    const stats = calculateEmployeeStats(emp);
+    const bonuses = MONTH_NAMES.map((_, i) => {
+      const found = monthlyBonuses.find((b) => b.employee_id === emp.id && b.month === i + 1);
+      return found ? Number(found.amount) : "";
+    });
+
+    return [
+      emp.full_name,
+      emp.job_title || "-",
+      Number(emp.base_salary ?? 0),
+      Number(emp.total_annual_days ?? 0),
+      stats.effectiveUsedDays,
+      stats.effectiveRemainingDays,
+      Number(emp.permission_hours ?? 0),
+      stats.effectiveRemainingDays <= limit ? { value: 1, style: 2 } : "",
+      ...bonuses,
+      ...(monthly[emp.id] || Array(12).fill(0)),
+      ...monthlySalaries(emp, salaryHistory, year)
+    ];
+  });
+
+  const url = URL.createObjectURL(buildXlsx([headers, ...rows]));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `employees_${year}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("exportExcelBtn")?.addEventListener("click", exportEmployeesExcel);
+});
+
 // ==========================================
 // مهام شخص 4 - الخطوة 1: تسجيل إجازة لموظف
 // ==========================================
