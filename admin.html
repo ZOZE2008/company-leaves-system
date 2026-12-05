@@ -96,7 +96,6 @@
         <button type="button" id="deleteTestLeavesBtn" class="btn btn-reject">حذف طلبات الإجازة التجريبية</button>
       </div>
     </div>
-    </div>
     <div class="table-responsive">
       <table class="employees-table">
         <thead>
@@ -109,6 +108,7 @@
             <th>ساعات الأذونات</th>
             <th>الراتب الأساسي</th>
             <th>الراتب الصافي</th>
+            <th>تقييم شهري</th>
             <th>الشارات</th>
           </tr>
         </thead>
@@ -180,7 +180,7 @@
     <div id="pendingBonuses"></div>
   </div>
 
-  <!-- إرسال تنبيه لموظف -->
+  <!-- إرسال تنبيه لموظف + تنبيه اجتماع -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
       <h2 class="section-title">إرسال تنبيه لموظف</h2>
@@ -198,7 +198,54 @@
         <button type="submit" class="btn btn-approve" style="width: 100%;">إرسال التنبيه</button>
       </div>
     </form>
+
+    <hr style="margin: 20px 0; border: 0; border-top: 1px solid #e5e7eb;" />
+
+    <div id="meetingAlertSection">
+      <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">تنبيه اجتماع</h3>
+        <p style="color: var(--text-secondary);">حدد تاريخ ووقت الاجتماع، ثم أرسله لكل الموظفين أو اختر موظفين يدوياً.</p>
+      </div>
+
+      <form id="meetingAlertForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
+        <div>
+          <label for="meeting_date">تاريخ الاجتماع</label>
+          <input type="date" id="meeting_date" required />
+        </div>
+        <div>
+          <label for="meeting_time">وقت الاجتماع</label>
+          <input type="time" id="meeting_time" required />
+        </div>
+        <div>
+          <label for="meeting_topic">عنوان / ملاحظة الاجتماع (اختياري)</label>
+          <input type="text" id="meeting_topic" maxlength="200" placeholder="مثال: اجتماع الفريق الأسبوعي" />
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="sendMeetingAllBtn" class="btn btn-approve" style="flex: 1;">إرسال لكل الموظفين</button>
+          <button type="submit" id="sendMeetingSelectedBtn" class="btn" style="flex: 1;">إرسال للمحددين</button>
+        </div>
+      </form>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;">
+        <input
+          type="search"
+          id="meetingEmployeeSearch"
+          placeholder="ابحث باسم الموظف..."
+          style="flex: 1; min-width: 220px; padding: 8px;"
+        />
+        <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600;">
+          <input type="checkbox" id="selectAllMeetingEmployees" />
+          <span>تحديد الكل</span>
+        </label>
+      </div>
+
+      <div
+        id="meetingEmployeeList"
+        style="max-height: 220px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px;"
+      ></div>
+    </div>
   </div>
+
   <!-- سجل تنبيهات الموظفين -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
@@ -209,6 +256,7 @@
     <select id="log_employee"></select>
     <div id="notificationLog" style="margin-top: 12px;">اختر موظف لعرض تنبيهاته</div>
   </div>
+
   <!-- تسجيل إجازة لموظف -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
@@ -259,54 +307,57 @@
       </table>
     </div>
   </div>
+
   <div class="card" style="margin-top: 24px;">
- 
-  <button type="button" id="openPermissionModalBtn" class="btn" style="margin-right: 8px;">+ تسجيل ساعات إذن / تأخير</button>
-</div>
-<!-- قسم إعدادات الشركة (شخص 4 - الخطوة 3) -->
-<div class="card" style="margin-top: 24px;">
-  <div class="section-header">
-    <h2 class="section-title">إعدادات الشركة</h2>
+    <button type="button" id="openPermissionModalBtn" class="btn" style="margin-right: 8px;">+ تسجيل ساعات إذن / تأخير</button>
   </div>
 
-  <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
-    <div>
-      <label for="companyNameInput">اسم الشركة</label>
-      <input type="text" id="companyNameInput" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+  <!-- قسم إعدادات الشركة (شخص 4 - الخطوة 3) -->
+  <div class="card" style="margin-top: 24px;">
+    <div class="section-header">
+      <h2 class="section-title">إعدادات الشركة</h2>
     </div>
 
-    <div>
-      <label for="defaultAnnualDaysInput">الرصيد السنوي الافتراضي (أيام)</label>
-      <input type="number" id="defaultAnnualDaysInput" min="0" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
+    <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+      <div>
+        <label for="companyNameInput">اسم الشركة</label>
+        <input type="text" id="companyNameInput" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
 
-    <div>
-      <label for="maxPermissionHoursInput">الحد الأقصى لساعات الإذن / التأخير</label>
-      <input type="number" id="maxPermissionHoursInput" min="0" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-<div>
-      <label for="bonusAmountInput">قيمة البونص (bonus_amount)</label>
-      <input type="number" id="bonusAmountInput" min="0" step="0.01" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
+      <div>
+        <label for="defaultAnnualDaysInput">الرصيد السنوي الافتراضي (أيام)</label>
+        <input type="number" id="defaultAnnualDaysInput" min="0" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
 
-    <div>
-      <label for="hoursPerLeaveDayInput">ساعات الإذن لكل يوم إجازة (hours_per_leave_day)</label>
-      <input type="number" id="hoursPerLeaveDayInput" min="0.5" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
+      <div>
+        <label for="maxPermissionHoursInput">الحد الأقصى لساعات الإذن / التأخير</label>
+        <input type="number" id="maxPermissionHoursInput" min="0" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
 
-    <div>
-      <label for="warningLimitDaysInput">حد الإنذار بالأيام (warning_limit_days)</label>
-      <input type="number" id="warningLimitDaysInput" min="0" step="1" style="width: 100%; padding: 8px; margin-top: 4px;" />
-    </div>
-    
-    <div>
-      <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ إعدادات الشركة</button>
-    </div>
-  </form>
+      <div>
+        <label for="bonusAmountInput">قيمة البونص (bonus_amount)</label>
+        <input type="number" id="bonusAmountInput" min="0" step="0.01" style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
 
-  <div id="companySettingsMsg" style="margin-top: 10px; font-weight: bold;"></div>
-</div>
+      <div>
+        <label for="hoursPerLeaveDayInput">ساعات الإذن لكل يوم إجازة (hours_per_leave_day)</label>
+        <input type="number" id="hoursPerLeaveDayInput" min="0.5" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <label for="warningLimitDaysInput">حد الإنذار بالأيام (warning_limit_days)</label>
+        <input type="number" id="warningLimitDaysInput" min="0" step="1" style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ إعدادات الشركة</button>
+      </div>
+    </form>
+
+    <div id="companySettingsMsg" style="margin-top: 10px; font-weight: bold;"></div>
+  </div>
 </main>
+
 <div id="leaveModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
   <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
     <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -345,6 +396,7 @@
     </form>
   </div>
 </div>
+
 <!-- نافذة تسجيل ساعات إذن / تأخير (شخص 4 - الخطوة 2) -->
 <div id="permissionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
   <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
@@ -374,10 +426,12 @@
     </form>
   </div>
 </div>
+
 <section id="employees-management-section" class="card" style="margin-top: 24px; padding: 20px;">
   <h2 style="margin-top: 0; margin-bottom: 16px;">إدارة الموظفين</h2>
   <div id="employees-directory">جاري تحميل الموظفين...</div>
 </section>
+
 <!-- ربط مكتبة Supabase ثم ملف الاتصال الموجود مسبقاً ثم ملف admin.js -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
@@ -460,8 +514,6 @@
             .single();
           empRecord = emp || null;
         }
-
-        // المستهلك بتحدّثه قاعدة البيانات تلقائياً (handle_new_leave)
 
         alert("تم قبول الطلب وتحديث الرصيد بنجاح");
         if (typeof loadAdminDashboard === "function") {

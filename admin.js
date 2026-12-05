@@ -48,7 +48,7 @@ async function loadAdminDashboard() {
     return;
   }
 
-    if (REQUIRE_LOGIN) {
+  if (REQUIRE_LOGIN) {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
       window.location.href = LOGIN_PAGE;
@@ -88,7 +88,7 @@ async function loadAdminDashboard() {
 
   const { data: empData, error: empError } = await db
     .from("employees")
-    .select("id, auth_id, full_name, email, role, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus, job_title")
+    .select("id, auth_id, full_name, email, role, employment_status, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus, job_title, monthly_evaluation")
     .order("id", { ascending: true });
 
   if (empError) {
@@ -97,17 +97,19 @@ async function loadAdminDashboard() {
   }
 
   employeesList = empData || [];
-    await loadMonthlyBonuses();
-renderBonusList();
-fillAlertOptions();
-fillSettingsForm();
-fillBonusOptions();
-fillEditOptions();
-populateLeaveEmployeesDropdown();
-renderEmployeesTable();
-fillNotificationLogOptions();
-await loadNotificationLog();
+  await loadMonthlyBonuses();
+  renderBonusList();
+  fillAlertOptions();
+  renderMeetingEmployeePicker();
+  fillSettingsForm();
+  fillBonusOptions();
+  fillEditOptions();
+  populateLeaveEmployeesDropdown();
+  renderEmployeesTable();
+  fillNotificationLogOptions();
+  await loadNotificationLog();
 }
+
 // ---------- إعدادات الشركة (المدير) ----------
 function fillSettingsForm() {
   const totalEl = document.getElementById("setting_total_days");
@@ -194,7 +196,7 @@ function calculateEmployeeStats(emp) {
   const bonusEligible = effectiveRemainingDays > bonusMinRemainingDays;
 
   // التحذير لا يظهر لمن استحق البونص
-if (effectiveRemainingDays <= warningLimitDays && !bonusEligible) {
+  if (effectiveRemainingDays <= warningLimitDays && !bonusEligible) {
     badges.push("تجاوز حد التنبيه");
   }
 
@@ -233,6 +235,7 @@ function renderEmployeesTable() {
     }).join(" ");
 
     const tr = document.createElement("tr");
+    tr.dataset.employeeId = String(emp.id);
     tr.innerHTML = `
       <td>${escapeHtml(emp.full_name)}</td>
       <td>${escapeHtml(emp.job_title || "-")}</td>
@@ -242,8 +245,47 @@ function renderEmployeesTable() {
       <td>${Number(emp.permission_hours) || 0}</td>
       <td>${(Number(emp.base_salary) || 0).toFixed(2)}</td>
       <td>${stats.netSalary}</td>
+      <td>
+        <input
+          type="text"
+          class="monthly-eval-input"
+          data-emp-id="${escapeHtml(emp.id)}"
+          value="${escapeHtml(emp.monthly_evaluation ?? "")}"
+          placeholder="اكتب التقييم..."
+          style="min-width: 130px; padding: 6px 8px;"
+        />
+      </td>
       <td>${badgesHtml}</td>
     `;
+
+    const evalInput = tr.querySelector(".monthly-eval-input");
+    if (evalInput) {
+      evalInput.dataset.lastSaved = emp.monthly_evaluation ?? "";
+      const commitEval = async () => {
+        const nextVal = evalInput.value.trim();
+        if (nextVal === (evalInput.dataset.lastSaved ?? "")) return;
+        const valueToSave = nextVal === "" ? null : nextVal;
+        const { error } = await db
+          .from("employees")
+          .update({ monthly_evaluation: valueToSave })
+          .eq("id", emp.id);
+        if (error) {
+          alert("تعذر حفظ التقييم الشهري: " + error.message);
+          evalInput.value = evalInput.dataset.lastSaved ?? "";
+          return;
+        }
+        emp.monthly_evaluation = valueToSave;
+        evalInput.dataset.lastSaved = nextVal;
+      };
+      evalInput.addEventListener("blur", commitEval);
+      evalInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          evalInput.blur();
+        }
+      });
+    }
+
     tbody.appendChild(tr);
   });
 }
@@ -333,7 +375,7 @@ async function setMonthlyBonus(employeeId, year, month, amount, publish) {
   return !error;
 }
 
-// ---------- تنبيهات المدير للموظف ----------
+// ---------- تنبيهات المدير للموظف وتنبيهات الاجتماعات ----------
 async function notifyEmployee(employeeId, message) {
   const { error } = await db
     .from("notifications")
@@ -370,6 +412,139 @@ async function sendAlert(event) {
   }
 }
 
+function getMeetingTargetEmployees() {
+  return employeesList.filter((emp) => {
+    const status = String(emp.employment_status || emp.status || "active").trim().toLowerCase();
+    return status === "active" || status === "نشط";
+  });
+}
+
+function renderMeetingEmployeePicker() {
+  const listEl = document.getElementById("meetingEmployeeList");
+  const selectAllEl = document.getElementById("selectAllMeetingEmployees");
+  if (!listEl) return;
+
+  const query = (document.getElementById("meetingEmployeeSearch")?.value || "").trim().toLowerCase();
+  const candidates = getMeetingTargetEmployees().filter((emp) =>
+    String(emp.full_name || "").toLowerCase().includes(query)
+  );
+
+  listEl.replaceChildren();
+
+  if (candidates.length === 0) {
+    listEl.textContent = "لا يوجد موظفون مطابقون للبحث";
+    if (selectAllEl) {
+      selectAllEl.checked = false;
+      selectAllEl.indeterminate = false;
+    }
+    return;
+  }
+
+  candidates.forEach((emp) => {
+    const label = document.createElement("label");
+    label.style.cssText = "display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 6px;";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "meeting-emp-checkbox";
+    checkbox.value = String(emp.id);
+    checkbox.addEventListener("change", syncMeetingSelectAllCheckbox);
+
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = emp.full_name || "موظف";
+
+    label.append(checkbox, nameSpan);
+    listEl.appendChild(label);
+  });
+
+  syncMeetingSelectAllCheckbox();
+}
+
+function syncMeetingSelectAllCheckbox() {
+  const selectAllEl = document.getElementById("selectAllMeetingEmployees");
+  if (!selectAllEl) return;
+  const boxes = Array.from(document.querySelectorAll("#meetingEmployeeList .meeting-emp-checkbox"));
+  if (boxes.length === 0) {
+    selectAllEl.checked = false;
+    selectAllEl.indeterminate = false;
+    return;
+  }
+  const checkedCount = boxes.filter((b) => b.checked).length;
+  selectAllEl.checked = checkedCount === boxes.length;
+  selectAllEl.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+}
+
+function buildMeetingNotificationMessage() {
+  const dateVal = document.getElementById("meeting_date")?.value || "";
+  const timeVal = document.getElementById("meeting_time")?.value || "";
+  const topicVal = (document.getElementById("meeting_topic")?.value || "").trim();
+
+  if (!dateVal || !timeVal) {
+    alert("يرجى تحديد تاريخ ووقت الاجتماع أولاً");
+    return null;
+  }
+
+  const formattedDate = new Date(`${dateVal}T00:00:00`).toLocaleDateString("ar-EG");
+  const topicPart = topicVal ? ` (${topicVal})` : "";
+  return `تنبيه اجتماع${topicPart} يوم ${formattedDate} الساعة ${timeVal}`;
+}
+
+async function dispatchMeetingAlert(targetIds) {
+  const message = buildMeetingNotificationMessage();
+  if (!message) return;
+
+  if (!targetIds || targetIds.length === 0) {
+    alert("اختر موظفاً واحداً على الأقل أو اضغط «إرسال لكل الموظفين»");
+    return;
+  }
+
+  const rowsToInsert = targetIds.map((employee_id) => ({
+    employee_id,
+    message,
+    is_read: false
+  }));
+
+  const { error } = await db.from("notifications").insert(rowsToInsert);
+  if (error) {
+    alert("تعذر إرسال تنبيه الاجتماع: " + error.message);
+    return;
+  }
+
+  alert(`تم إرسال تنبيه الاجتماع إلى ${targetIds.length} موظف`);
+  document.getElementById("meetingAlertForm")?.reset();
+  const searchInput = document.getElementById("meetingEmployeeSearch");
+  if (searchInput) searchInput.value = "";
+  renderMeetingEmployeePicker();
+  await loadNotificationLog();
+}
+
+function initMeetingAlerts() {
+  document.getElementById("meetingEmployeeSearch")?.addEventListener("input", renderMeetingEmployeePicker);
+
+  document.getElementById("selectAllMeetingEmployees")?.addEventListener("change", (e) => {
+    const checked = e.target.checked;
+    document
+      .querySelectorAll("#meetingEmployeeList .meeting-emp-checkbox")
+      .forEach((cb) => {
+        cb.checked = checked;
+      });
+    syncMeetingSelectAllCheckbox();
+  });
+
+  document.getElementById("sendMeetingAllBtn")?.addEventListener("click", async () => {
+    const allIds = getMeetingTargetEmployees().map((emp) => emp.id);
+    await dispatchMeetingAlert(allIds);
+  });
+
+  document.getElementById("meetingAlertForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const selectedIds = Array.from(
+      document.querySelectorAll("#meetingEmployeeList .meeting-emp-checkbox:checked")
+    ).map((cb) => cb.value);
+    await dispatchMeetingAlert(selectedIds);
+  });
+}
+
 // ---------- سجل التنبيهات لكل موظف ----------
 function fillNotificationLogOptions() {
   const select = document.getElementById("log_employee");
@@ -398,7 +573,6 @@ async function loadNotificationLog() {
     .eq("employee_id", employeeId)
     .order("created_at", { ascending: false });
 
-  // المدير غيّر الموظف أثناء التحميل
   if (select.value !== employeeId) return;
 
   if (error) {
@@ -407,7 +581,6 @@ async function loadNotificationLog() {
     return;
   }
 
-  // حساب المدير بيوصله نسخ عن موظفين تانيين، فبنعرض اللي يخص الموظف المختار بس
   const name = (select.selectedOptions[0]?.textContent || "").trim().toLowerCase();
   const aboutOther = (message) =>
     /الموظف .+ (مؤهل للبونص|وصل إلى|تجاوز)/.test(message) &&
@@ -755,7 +928,7 @@ async function exportEmployeesCSV() {
     return;
   }
 
-    const headers = [
+  const headers = [
     "id",
     "full_name",
     "base_salary",
@@ -806,6 +979,7 @@ async function exportEmployeesCSV() {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
 // ---------- تصدير ملف Excel (.xlsx) ----------
 function crc32(bytes) {
   let crc = -1;
@@ -896,6 +1070,7 @@ async function exportEmployeesExcel() {
   const headers = [
     "الاسم", "الوظيفة", "المرتب الأساسي", "الرصيد الكلي", "المستهلك", "المتبقي", "ساعات الأذونات",
     "إنذار الإجازات",
+    "تقييم شهري",
     ...MONTH_NAMES.map((m) => `بونص ${m} ${year}`),
     ...MONTH_NAMES.map((m) => `إجازات ${m} ${year}`),
     ...MONTH_NAMES.map((m) => `مرتب ${m} ${year}`)
@@ -919,6 +1094,7 @@ async function exportEmployeesExcel() {
       stats.effectiveRemainingDays,
       Number(emp.permission_hours ?? 0),
       stats.effectiveRemainingDays <= limit ? { value: 1, style: 2 } : "",
+      emp.monthly_evaluation ?? "",
       ...bonuses,
       ...(monthly[emp.id] || Array(12).fill(0)),
       ...monthlySalaries(emp, salaryHistory, year)
@@ -1072,6 +1248,7 @@ async function handleAddLeave(event) {
   alert("تم تسجيل الإجازة بنجاح.");
   await loadAdminDashboard();
 }
+
 // ==========================================
 // مهام شخص 4 - الخطوة 2: تسجيل ساعات إذن / تأخير
 // ==========================================
@@ -1153,7 +1330,7 @@ async function handleAddPermissionHours(event) {
   const { error } = await supabaseClient
     .from("employees")
     .update({ permission_hours: newTotalHours })
-    .eq("id",employeeId);
+    .eq("id", employeeId);
 
   if (error) {
     if (errorEl) errorEl.textContent = "حدث خطأ أثناء تحديث ساعات الإذن: " + error.message;
@@ -1166,6 +1343,7 @@ async function handleAddPermissionHours(event) {
   alert("تم تحديث ساعات الإذن/التأخير بنجاح.");
   await loadAdminDashboard();
 }
+
 // ==========================================
 // مهام شخص 4 - الخطوة 3: تعديل إعدادات الشركة
 // ==========================================
@@ -1260,12 +1438,11 @@ async function handleSaveCompanySettings(event) {
   await loadCompanySettings();
   await loadAdminDashboard();
 }
+
 // ---------- التشغيل ----------
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("addEmployeeForm");
   if (form) form.addEventListener("submit", addEmployee);
-
- 
 
   const bonusForm = document.getElementById("bonusForm");
   if (bonusForm) bonusForm.addEventListener("submit", saveBonus);
@@ -1279,9 +1456,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const alertForm = document.getElementById("alertForm");
   if (alertForm) alertForm.addEventListener("submit", sendAlert);
 
+  initMeetingAlerts();
+
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);
-const openLeaveBtn = document.getElementById("openLeaveModalBtn");
+
+  const openLeaveBtn = document.getElementById("openLeaveModalBtn");
   if (openLeaveBtn) openLeaveBtn.addEventListener("click", () => openLeaveModal());
 
   const closeLeaveBtn = document.getElementById("closeLeaveModalBtn");
@@ -1295,6 +1475,7 @@ const openLeaveBtn = document.getElementById("openLeaveModalBtn");
 
   const leaveForm = document.getElementById("addLeaveForm");
   if (leaveForm) leaveForm.addEventListener("submit", handleAddLeave);
+
   const openPermBtn = document.getElementById("openPermissionModalBtn");
   if (openPermBtn) openPermBtn.addEventListener("click", openPermissionModal);
 
@@ -1309,8 +1490,10 @@ const openLeaveBtn = document.getElementById("openLeaveModalBtn");
 
   const permForm = document.getElementById("addPermissionForm");
   if (permForm) permForm.addEventListener("submit", handleAddPermissionHours);
+
   const settingsForm = document.getElementById("companySettingsForm");
-if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySettings);
+  if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySettings);
+
   // ربط فورم الرصيد الكلي وحد البونص
   const totalForm = document.getElementById("setting_total_days")?.form;
   if (totalForm && totalForm !== settingsForm) {
@@ -1320,24 +1503,21 @@ if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySetti
   loadCompanySettings();
   loadAdminDashboard();
 });
+
 document.addEventListener("DOMContentLoaded", () => {
   const resetBalancesBtn = document.getElementById("resetBalancesToDefaultBtn");
   if (resetBalancesBtn) {
     resetBalancesBtn.addEventListener("click", async () => {
       if (!confirm("هل أنت متأكد من إرجاع أرصدة الموظفين للوضع الافتراضي؟")) return;
 
-      const defaultDaysInput =
-        document.getElementById("defaultAnnualDaysInput") ||
-        document.getElementById("setting_total_days");
-      const defaultDays = Math.max(0, Number(defaultDaysInput?.value) || 21);
-
-    const { error } = await supabaseClient
+      const { error } = await supabaseClient
         .from("employees")
         .update({
           used_days: 0,
           permission_hours: 0
         })
         .not("id", "is", null);
+
       if (error) {
         console.error("خطأ في إرجاع الأرصدة:", error);
         alert("تعذر إرجاع الأرصدة: " + error.message);
@@ -1378,6 +1558,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
 async function loadEmployeesDirectory() {
   const container = document.getElementById("employees-directory");
   if (!container) return;
@@ -1529,6 +1710,7 @@ async function markEmployeeLeft(employeeId, fullName) {
 
   await loadEmployeesDirectory();
 }
+
 async function reactivateEmployee(employeeId, fullName) {
   const confirmed = window.confirm(
     `تأكيد إعادة تفعيل الموظف "${fullName || ""}" ونقله إلى الموظفين الحاليين؟`
@@ -1551,9 +1733,10 @@ async function reactivateEmployee(employeeId, fullName) {
     await loadAdminDashboard();
   }
   if (typeof loadEmployeesDirectory === "function") {
-  await loadEmployeesDirectory();
+    await loadEmployeesDirectory();
+  }
 }
-}
+
 async function deleteEmployeePermanently(employeeId, fullName) {
   const confirmed = window.confirm(
     `تحذير: سيتم حذف الموظف "${fullName || ""}" نهائياً من جدول الموظفين. هل أنت متأكد؟`
