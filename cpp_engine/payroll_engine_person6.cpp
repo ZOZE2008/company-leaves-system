@@ -4,24 +4,32 @@
 #include <vector>
 #include <string>
 #include <iomanip>
+#include <algorithm>
 using namespace std;
 
 struct Employee {
     string id;
     string name;
-    double baseSalary;
-    int totalAnnualDays;
-    int usedDays;
-    int permissionHours;
+    double baseSalary = 0.0;
+    double totalAnnualDays = 21.0;
+    double usedDays = 0.0;
+    double permissionHours = 0.0;
     double manualBonus = 0.0;
 };
 
-// Company settings: entered by the manager on the website and exported in the CSV
 struct Settings {
-    int bonusMinRemainingDays = 5;
-    int warningLimitDays = 15;
-    int hoursPerLeaveDay = 8;
+    double bonusMinRemainingPct = 50.0; // الحد الأدنى لنسبة الأيام المتبقية لاستحقاق البونص (يحدده المدير %)
+    double warningLimitDays = 15.0;     // حد الإنذار بالأيام المستخدمة
+    double hoursPerLeaveDay = 8.0;      // عدد ساعات الإذن التي تعادل يوم إجازة
+    double maxPermissionHours = 5.0;    // الحد الأقصى المسموح لساعات الإذن قبل احتساب زيادة
 };
+
+static string trim(const string& s) {
+    size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
 
 int main() {
     Settings settings;
@@ -34,27 +42,56 @@ int main() {
 
     vector<Employee> employees;
     string line;
-    getline(inputFile, line); // header
+    getline(inputFile, line); // تخطي سطر العناوين (header)
 
     while (getline(inputFile, line)) {
-        // Skip empty lines and the ",,,,," spacer rows
-        if (line.empty() || line == "\r" || line[0] == ',') continue;
+        string cleaned = trim(line);
+        if (cleaned.empty() || cleaned[0] == ',') continue;
+
         try {
             stringstream ss(line);
             string item;
             Employee emp;
-            getline(ss, item, ','); emp.id = item;
-            getline(ss, emp.name, ',');
-            getline(ss, item, ','); emp.baseSalary = stod(item);
-            getline(ss, item, ','); emp.totalAnnualDays = stoi(item);
-            getline(ss, item, ','); emp.usedDays = stoi(item);
-            getline(ss, item, ','); emp.permissionHours = stoi(item);
 
-            // Columns 7-9: company settings, column 10: bonus set by the manager
-            if (getline(ss, item, ',') && !item.empty()) settings.bonusMinRemainingDays = stoi(item);
-            if (getline(ss, item, ',') && !item.empty()) settings.warningLimitDays = stoi(item);
-            if (getline(ss, item, ',') && !item.empty()) settings.hoursPerLeaveDay = stoi(item);
-            if (getline(ss, item, ',') && !item.empty() && item != "\r") emp.manualBonus = stod(item);
+            if (!getline(ss, item, ',')) continue;
+            emp.id = trim(item);
+
+            if (!getline(ss, item, ',')) continue;
+            emp.name = trim(item);
+
+            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            emp.baseSalary = stod(trim(item));
+
+            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            emp.totalAnnualDays = stod(trim(item));
+
+            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            emp.usedDays = stod(trim(item));
+
+            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            emp.permissionHours = stod(trim(item));
+
+            // الأعمدة 7 إلى 11 مطابقة لترتيب exportEmployeesCSV في admin.js:
+            // col 7: bonus_min_remaining_pct (%)
+            // col 8: warning_limit_days
+            // col 9: hours_per_leave_day
+            // col 10: manual_bonus
+            // col 11: max_permission_hours
+            if (getline(ss, item, ',') && !trim(item).empty()) {
+                settings.bonusMinRemainingPct = stod(trim(item));
+            }
+            if (getline(ss, item, ',') && !trim(item).empty()) {
+                settings.warningLimitDays = stod(trim(item));
+            }
+            if (getline(ss, item, ',') && !trim(item).empty()) {
+                settings.hoursPerLeaveDay = stod(trim(item));
+            }
+            if (getline(ss, item, ',') && !trim(item).empty()) {
+                emp.manualBonus = stod(trim(item));
+            }
+            if (getline(ss, item, ',') && !trim(item).empty()) {
+                settings.maxPermissionHours = stod(trim(item));
+            }
 
             employees.push_back(emp);
         } catch (const exception&) {
@@ -63,10 +100,12 @@ int main() {
     }
     inputFile.close();
 
-    if (settings.hoursPerLeaveDay <= 0) settings.hoursPerLeaveDay = 8;
+    if (settings.hoursPerLeaveDay <= 0.0) {
+        settings.hoursPerLeaveDay = 8.0;
+    }
 
-    cout << "Bonus threshold (from manager): more than " << settings.bonusMinRemainingDays
-         << " remaining days" << endl;
+    cout << "Bonus threshold (from manager): more than " << settings.bonusMinRemainingPct
+         << "% remaining days | Max allowed permission hours: " << settings.maxPermissionHours << endl;
 
     ofstream reportFile("payroll_report.csv");
     reportFile << "ID,Name,Base_Salary,Effective_Used_Days,Remaining_Days,Bonus,Deduction,Net_Salary,Status\n";
@@ -75,25 +114,32 @@ int main() {
     int bonusWinners = 0, warningCount = 0;
 
     for (size_t i = 0; i < employees.size(); i++) {
-        Employee emp = employees[i];
-        int extraDays = emp.permissionHours / settings.hoursPerLeaveDay;
-        int effectiveUsed = emp.usedDays + extraDays;
-        int remaining = emp.totalAnnualDays - effectiveUsed;
-        double dailyRate = emp.baseSalary / 30.0;
+        const Employee& emp = employees[i];
 
-        double bonus = emp.manualBonus, deduction = 0.0;
+        double excessHours = max(0.0, emp.permissionHours - settings.maxPermissionHours);
+        double extraDays = excessHours / settings.hoursPerLeaveDay;
+        double effectiveUsed = emp.usedDays + extraDays;
+        double remaining = emp.totalAnnualDays - effectiveUsed;
+        double remainingPct = (emp.totalAnnualDays > 0.0)
+            ? (remaining / emp.totalAnnualDays) * 100.0
+            : 0.0;
+
+        double dailyRate = emp.baseSalary / 30.0;
+        double bonus = emp.manualBonus;
+        double deduction = 0.0;
         string status;
 
-        if (remaining < 0) {
+        // أولوية الفحص: تجاوز الرصيد أولاً، ثم الإنذار، ثم أهلية البونص بالنسبة المئوية
+        if (remaining < 0.0) {
             deduction = (-remaining) * dailyRate;
             status = "Deduction (exceeded balance)";
             warningCount++;
-        } else if (remaining > settings.bonusMinRemainingDays) {
-            status = "Bonus eligible";
-            bonusWinners++;
         } else if (effectiveUsed >= settings.warningLimitDays) {
             status = "Warning (high usage)";
             warningCount++;
+        } else if (remainingPct > settings.bonusMinRemainingPct) {
+            status = "Bonus eligible";
+            bonusWinners++;
         } else {
             status = "Normal";
         }
@@ -108,7 +154,8 @@ int main() {
     reportFile.close();
 
     cout << "Processed " << employees.size() << " employees." << endl;
-    cout << "Total payroll: " << totalPayroll << " | Bonus eligible: " << bonusWinners
+    cout << "Total payroll: " << fixed << setprecision(2) << totalPayroll
+         << " | Bonus eligible: " << bonusWinners
          << " | Warnings/Deductions: " << warningCount << endl;
     cout << "Report saved to payroll_report.csv" << endl;
     return 0;

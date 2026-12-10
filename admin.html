@@ -8,12 +8,12 @@
 </head>
 <body>
 <main class="container" style="padding-top: 24px;">
-  <!-- رأس الصفحة + زر تصدير CSV -->
+  <!-- رأس الصفحة + أزرار التصدير وتسجيل الخروج -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
       <div>
         <h1 class="site-title">لوحة تحكم المدير</h1>
-        <p style="color: var(--text-secondary);">إدارة الموظفين، الأرصدة، الرواتب، وتصدير CSV</p>
+        <p style="color: var(--text-secondary);">إدارة الموظفين، الأرصدة، التقييمات الشهرية، البونص، الرواتب، وتصدير CSV / Excel</p>
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" id="exportExcelBtn" class="btn btn-approve">تصدير Excel</button>
@@ -23,31 +23,71 @@
     </div>
   </div>
 
-  <!-- إعدادات الشركة (المدير بيحددها) -->
+  <!-- إعدادات الشركة الموحدة -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
       <h2 class="section-title">إعدادات الشركة</h2>
-      <p style="color: var(--text-secondary);">تُطبَّق هذه القيم على جميع الموظفين، ويقرؤها الموقع وبرنامج C++ من هنا.</p>
+      <p style="color: var(--text-secondary);">إعدادات موحدة يقرؤها الموقع وبرنامج C++، وحفظها لا يمسح أرصدة الموظفين الحالية.</p>
     </div>
-    <form id="totalDaysForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+    <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
       <div>
-        <label for="setting_total_days">الحد الأقصى لأيام الإجازة (لكل الموظفين)</label>
-        <input type="number" id="setting_total_days" value="21" min="0" required />
+        <label for="companyNameInput">اسم الشركة</label>
+        <input type="text" id="companyNameInput" placeholder="اسم الشركة" required style="width: 100%; padding: 8px; margin-top: 4px;" />
       </div>
+
       <div>
-        <label for="setting_bonus_min">حد البونص: إذا زادت الأيام المتبقية للموظف عن هذا الرقم يظهر بجانبه «مؤهل للبونص»</label>
-        <input type="number" id="setting_bonus_min" value="5" min="0" required />
+        <label for="defaultAnnualDaysInput">الرصيد السنوي الافتراضي للموظفين الجدد (أيام)</label>
+        <input type="number" id="defaultAnnualDaysInput" value="21" min="0" step="0.5" required style="width: 100%; padding: 8px; margin-top: 4px;" />
       </div>
+
       <div>
-        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ الإعدادات</button>
+        <label for="bonusMinPctInput">حد البونص بالنسبة المئوية من الرصيد المتبقي (%)</label>
+        <input type="number" id="bonusMinPctInput" value="50" min="0" max="100" step="0.1" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <label for="warningLimitDaysInput">حد الإنذار بالأيام (warning_limit_days)</label>
+        <input type="number" id="warningLimitDaysInput" value="15" min="0" step="0.5" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <label for="hoursPerLeaveDayInput">ساعات الإذن لكل يوم إجازة (hours_per_leave_day)</label>
+        <input type="number" id="hoursPerLeaveDayInput" value="8" min="0.5" step="0.5" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <label for="maxPermissionHoursInput">الحد الأقصى المسموح لساعات الإذن / التأخير</label>
+        <input type="number" id="maxPermissionHoursInput" value="5" min="0" step="0.5" required style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div>
+        <label for="bonusAmountInput">قيمة بونص مرجعية افتراضية (جنيه)</label>
+        <input type="number" id="bonusAmountInput" value="0" min="0" step="0.01" style="width: 100%; padding: 8px; margin-top: 4px;" />
+      </div>
+
+      <div style="grid-column: 1 / -1; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #f9fafb;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div>
+            <strong>ربط التقديرات بمبالغ البونص (يحدده المدير)</strong>
+            <div style="font-size: 12px; color: var(--text-secondary);">أضف أي تقدير مثل A+ أو A أو B وحدد المبلغ الذي يحصل عليه الموظف عند هذا التقدير.</div>
+          </div>
+          <button type="button" id="addGradeRuleBtn" class="btn">+ إضافة تقدير ومبلغ</button>
+        </div>
+        <div id="gradeBonusRulesContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;"></div>
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ إعدادات الشركة</button>
       </div>
     </form>
+    <div id="companySettingsMsg" style="margin-top: 10px; font-weight: bold;"></div>
   </div>
 
   <!-- فورم إضافة موظف جديد -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
       <h2 class="section-title">إضافة موظف جديد</h2>
+      <p style="color: var(--text-secondary);">يمكنك إدخال رصيد إجازات مخصص للموظف أو تركه فارغاً ليأخذ الرصيد السنوي الافتراضي للشركة.</p>
     </div>
     <form id="addEmployeeForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
       <div>
@@ -70,8 +110,8 @@
         <input type="text" id="job_title" placeholder="مثال: محاسب" />
       </div>
       <div>
-        <label for="total_annual_days">الرصيد الكلي</label>
-        <input type="number" id="total_annual_days" value="21" min="0" required />
+        <label for="total_annual_days">الرصيد الكلي (اختياري - الافتراضي من الإعدادات)</label>
+        <input type="number" id="total_annual_days" placeholder="افتراضي" min="0" step="0.5" />
       </div>
       <div>
         <label for="base_salary">الراتب الأساسي</label>
@@ -79,7 +119,14 @@
       </div>
       <div>
         <label for="permission_hours">ساعات الأذونات</label>
-        <input type="number" id="permission_hours" value="0" min="0" />
+        <input type="number" id="permission_hours" value="0" min="0" step="0.5" />
+      </div>
+      <div>
+        <label for="evaluation_bonus_mode_new">نظام تقييم وبونص الموظف</label>
+        <select id="evaluation_bonus_mode_new">
+          <option value="grade_mapped">ربط التقييم بمبلغ تلقائي</option>
+          <option value="manual_only">تقييم فقط وبونص يدوي لاحقاً</option>
+        </select>
       </div>
       <div>
         <button type="submit" class="btn btn-approve" style="width: 100%;">إضافة موظف</button>
@@ -87,11 +134,18 @@
     </form>
   </div>
 
-  <!-- جدول الموظفين -->
+  <!-- جدول الموظفين والتقييم الشهري بالبونص المضاف -->
   <div class="card" style="margin-bottom: 24px;">
-   <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-      <h2 class="section-title">بيانات الموظفين والأرصدة والرواتب</h2>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h2 class="section-title">بيانات الموظفين، التقييم الشهري، والبونص</h2>
+        <p style="color: var(--text-secondary);">اختر الشهر لعرض وتعديل تقييمه وبونصه المضاف مباشرة، ثم اضغط «حفظ» لتطبيق التعديلات.</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <label for="eval_month_selector" style="font-weight: 600;">شهر التقييم:</label>
+        <select id="eval_month_selector" style="padding: 6px 10px;"></select>
+        <button type="button" id="saveEvaluationsBtn" class="btn btn-approve">حفظ</button>
+        <button type="button" id="clearAllMonthBonusesBtn" class="btn btn-reject">حذف كل بونص الشهر</button>
         <button type="button" id="resetBalancesToDefaultBtn" class="btn">إرجاع أرصدة الموظفين للوضع الافتراضي</button>
         <button type="button" id="deleteTestLeavesBtn" class="btn btn-reject">حذف طلبات الإجازة التجريبية</button>
       </div>
@@ -108,8 +162,9 @@
             <th>ساعات الأذونات</th>
             <th>الراتب الأساسي</th>
             <th>الراتب الصافي</th>
-            <th>تقييم شهري</th>
-            <th>الشارات</th>
+            <th>نظام البونص</th>
+            <th>تقييم الشهر + البونص المضاف</th>
+            <th>الشارات (%)</th>
           </tr>
         </thead>
         <tbody id="employeesTableBody">
@@ -119,10 +174,11 @@
     </div>
   </div>
 
-  <!-- تعديل المرتب والوظيفة -->
+  <!-- تعديل بيانات موظف + إضافة أيام إجازة إضافية لموظف -->
   <div class="card" style="margin-bottom: 24px;">
     <div class="section-header">
-      <h2 class="section-title">تعديل بيانات موظف</h2>
+      <h2 class="section-title">تعديل بيانات موظف وإضافة أيام إجازة إضافية</h2>
+      <p style="color: var(--text-secondary);">تعديل المرتب، الوظيفة، نظام البونص، أو إضافة أيام إجازة إضافية لموظف معين في أي وقت.</p>
     </div>
     <form id="editEmployeeForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
       <div>
@@ -140,6 +196,17 @@
       <div>
         <label for="edit_job_title">الوظيفة</label>
         <input type="text" id="edit_job_title" placeholder="مثال: محاسب" />
+      </div>
+      <div>
+        <label for="edit_bonus_mode">نظام التقييم والبونص</label>
+        <select id="edit_bonus_mode">
+          <option value="grade_mapped">ربط التقييم بمبلغ تلقائي</option>
+          <option value="manual_only">تقييم فقط وبونص يدوي لاحقاً</option>
+        </select>
+      </div>
+      <div>
+        <label for="edit_extra_leave_days">إضافة أيام إجازة إضافية للموظف</label>
+        <input type="number" id="edit_extra_leave_days" min="0" step="0.5" placeholder="مثال: 2" />
       </div>
       <div>
         <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ التعديل</button>
@@ -311,53 +378,9 @@
   <div class="card" style="margin-top: 24px;">
     <button type="button" id="openPermissionModalBtn" class="btn" style="margin-right: 8px;">+ تسجيل ساعات إذن / تأخير</button>
   </div>
-
-  <!-- قسم إعدادات الشركة (شخص 4 - الخطوة 3) -->
-  <div class="card" style="margin-top: 24px;">
-    <div class="section-header">
-      <h2 class="section-title">إعدادات الشركة</h2>
-    </div>
-
-    <form id="companySettingsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
-      <div>
-        <label for="companyNameInput">اسم الشركة</label>
-        <input type="text" id="companyNameInput" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <label for="defaultAnnualDaysInput">الرصيد السنوي الافتراضي (أيام)</label>
-        <input type="number" id="defaultAnnualDaysInput" min="0" required style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <label for="maxPermissionHoursInput">الحد الأقصى لساعات الإذن / التأخير</label>
-        <input type="number" id="maxPermissionHoursInput" min="0" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <label for="bonusAmountInput">قيمة البونص (bonus_amount)</label>
-        <input type="number" id="bonusAmountInput" min="0" step="0.01" style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <label for="hoursPerLeaveDayInput">ساعات الإذن لكل يوم إجازة (hours_per_leave_day)</label>
-        <input type="number" id="hoursPerLeaveDayInput" min="0.5" step="0.5" style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <label for="warningLimitDaysInput">حد الإنذار بالأيام (warning_limit_days)</label>
-        <input type="number" id="warningLimitDaysInput" min="0" step="1" style="width: 100%; padding: 8px; margin-top: 4px;" />
-      </div>
-
-      <div>
-        <button type="submit" class="btn btn-approve" style="width: 100%;">حفظ إعدادات الشركة</button>
-      </div>
-    </form>
-
-    <div id="companySettingsMsg" style="margin-top: 10px; font-weight: bold;"></div>
-  </div>
 </main>
 
+<!-- نافذة تسجيل إجازة منبثقة -->
 <div id="leaveModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
   <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
     <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -365,7 +388,7 @@
       <button type="button" id="closeLeaveModalBtn" class="btn btn-sm">✕</button>
     </div>
 
-    <form id="addLeaveForm">
+    <form id="modalAddLeaveForm">
       <div style="margin-bottom: 12px;">
         <label for="leaveEmployeeSelect">الموظف</label>
         <select id="leaveEmployeeSelect" required style="width: 100%; padding: 8px; margin-top: 4px;"></select>
@@ -397,7 +420,7 @@
   </div>
 </div>
 
-<!-- نافذة تسجيل ساعات إذن / تأخير (شخص 4 - الخطوة 2) -->
+<!-- نافذة تسجيل ساعات إذن / تأخير -->
 <div id="permissionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
   <div class="card" style="width: 100%; max-width: 460px; margin: 16px;">
     <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -593,7 +616,7 @@
       bindLeaveActionButtons();
       setTimeout(bindLeaveActionButtons, 500);
     });
-  </script>
+</script>
 <script src="leaves.js"></script>
 <script>
   (function () {

@@ -5,20 +5,35 @@
 
 const db = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
 
-// لو عندك صفحة login.html فعّل الخيار ده (true) عشان يحوّل غير المسجلين
 const REQUIRE_LOGIN = true;
 const LOGIN_PAGE = "login.html";
 
+const MONTH_NAMES = [
+  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+];
+
+const DEFAULT_GRADE_BONUSES = {};
+
 let employeesList = [];
+let currentCompanySettingsId = 1;
+let selectedEvalMonth = new Date().getMonth() + 1;
+let monthlyEvaluationsMap = {};
+let monthlyBonuses = [];
+
 let companySettings = {
-  bonus_min_remaining_days: 5,
+  company_name: "الشركة",
+  default_annual_days: 21,
+  bonus_min_remaining_days: 50,
   warning_limit_days: 15,
-  hours_per_leave_day: 8
+  hours_per_leave_day: 8,
+  max_permission_hours: 5,
+  bonus_amount: 0,
+  evaluation_grade_bonuses: {}
 };
 
 // ---------- أدوات مساعدة ----------
 
-// تهريب النص قبل وضعه داخل innerHTML (حماية من XSS)
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -28,17 +43,132 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-// حماية CSV من الصيغ الخبيثة في Excel
 function protectCsvText(value) {
   const text = String(value ?? "");
   return /^[=+\-@]/.test(text) ? "'" + text : text;
 }
 
-// رقم مع قيمة افتراضية (بيقبل 0 كقيمة صحيحة، عكس || )
 function numOr(value, fallback) {
   if (value === null || value === undefined || value === "") return fallback;
   const n = Number(value);
   return Number.isNaN(n) ? fallback : n;
+}
+
+function nextMonthName(monthNum) {
+  const nextIdx = monthNum % 12;
+  return MONTH_NAMES[nextIdx];
+}
+
+function normalizeGradeKey(val) {
+  return String(val ?? "")
+    .trim()
+    .replace(/\s+/g, "")
+    .toUpperCase();
+}
+
+function getGradeBonusesMap() {
+  let raw = companySettings.evaluation_grade_bonuses;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch (_) {
+      raw = {};
+    }
+  }
+  return raw && typeof raw === "object" ? { ...raw } : {};
+}
+
+function resolveBonusByEvaluation(evalText) {
+  const clean = String(evalText ?? "").trim();
+  if (!clean) return 0;
+  const map = getGradeBonusesMap();
+
+  if (Object.prototype.hasOwnProperty.call(map, clean)) {
+    return numOr(map[clean], 0);
+  }
+
+  const targetNorm = normalizeGradeKey(clean);
+  const matchedKey = Object.keys(map).find((k) => normalizeGradeKey(k) === targetNorm);
+  return matchedKey ? numOr(map[matchedKey], 0) : 0;
+}
+
+function createGradeRuleRow(gradeName = "", bonusValue = "") {
+  const container = document.getElementById("gradeBonusRulesContainer");
+  if (!container) return;
+
+  const row = document.createElement("div");
+  row.className = "grade-rule-row";
+  row.style.cssText = "display: flex; gap: 6px; align-items: center; background: #fff; padding: 8px; border: 1px solid #e5e7eb; border-radius: 6px;";
+
+  const gradeInput = document.createElement("input");
+  gradeInput.type = "text";
+  gradeInput.className = "grade-rule-name";
+  gradeInput.placeholder = "التقدير (مثال: A+)";
+  gradeInput.value = gradeName;
+  gradeInput.style.cssText = "flex: 1; min-width: 80px; padding: 6px;";
+
+  const amountInput = document.createElement("input");
+  amountInput.type = "number";
+  amountInput.className = "grade-rule-amount";
+  amountInput.placeholder = "المبلغ (جنيه)";
+  amountInput.min = "0";
+  amountInput.step = "0.01";
+  amountInput.value = bonusValue === "" ? "" : String(bonusValue);
+  amountInput.style.cssText = "width: 100px; padding: 6px;";
+
+  const removeBtn = document.createElement("button");
+  removeBtn.type = "button";
+  removeBtn.className = "btn btn-reject";
+  removeBtn.textContent = "✕";
+  removeBtn.style.cssText = "padding: 6px 10px;";
+  removeBtn.addEventListener("click", () => row.remove());
+
+  row.append(gradeInput, amountInput, removeBtn);
+  container.appendChild(row);
+}
+
+function renderGradeBonusRulesEditor(rulesObj) {
+  const container = document.getElementById("gradeBonusRulesContainer");
+  if (!container) return;
+  container.replaceChildren();
+
+  const entries = Object.entries(rulesObj || {});
+  if (entries.length === 0) {
+    createGradeRuleRow("", "");
+    return;
+  }
+
+  entries.forEach(([grade, amount]) => {
+    createGradeRuleRow(grade, amount);
+  });
+}
+
+function collectGradeBonusRulesFromForm() {
+  const result = {};
+  document.querySelectorAll("#gradeBonusRulesContainer .grade-rule-row").forEach((row) => {
+    const grade = row.querySelector(".grade-rule-name")?.value.trim() || "";
+    const rawAmt = row.querySelector(".grade-rule-amount")?.value;
+    if (!grade) return;
+    const amt = rawAmt === "" ? 0 : Number(rawAmt);
+    if (Number.isFinite(amt) && amt >= 0) {
+      result[grade] = amt;
+    }
+  });
+  return result;
+}
+
+function getEvalRecord(empId, monthNum) {
+  const empMap = monthlyEvaluationsMap[empId] || {};
+  const existing = empMap[monthNum];
+  if (existing) return existing;
+
+  const emp = employeesList.find((e) => e.id === empId);
+  const bonusRec = monthlyBonuses.find((b) => b.employee_id === empId && Number(b.month) === Number(monthNum));
+  return {
+    evaluation: monthNum === new Date().getMonth() + 1 ? (emp?.monthly_evaluation ?? "") : "",
+    bonus_mode: emp?.evaluation_bonus_mode || "grade_mapped",
+    auto_bonus_amount: bonusRec ? Number(bonusRec.amount) : 0
+  };
 }
 
 // ---------- الخطوة 1: جلب البيانات ----------
@@ -55,7 +185,6 @@ async function loadAdminDashboard() {
       return;
     }
 
-    // لازم يكون مدير
     const { data: me } = await db
       .from("employees")
       .select("role")
@@ -68,7 +197,6 @@ async function loadAdminDashboard() {
     }
   }
 
-  // بداية سنة جديدة: القاعدة بتتأكد إنها بتتنفذ مرة واحدة بس في السنة
   const { error: yearError } = await db.rpc("start_new_year_if_due");
   if (yearError) {
     console.error("خطأ في فحص السنة الجديدة:", yearError.message);
@@ -76,19 +204,34 @@ async function loadAdminDashboard() {
 
   const { data: settingsData, error: settingsError } = await db
     .from("company_settings")
-    .select("bonus_amount, bonus_min_remaining_days, warning_limit_days, updated_at, hours_per_leave_day")
+    .select("*")
     .eq("id", 1)
-    .single();
+    .maybeSingle();
 
   if (settingsError) {
     console.error("خطأ في جلب company_settings:", settingsError.message);
   } else if (settingsData) {
-    companySettings = { ...companySettings, ...settingsData };
+    currentCompanySettingsId = settingsData.id ?? 1;
+    let parsedRules = {};
+    if (typeof settingsData.evaluation_grade_bonuses === "string") {
+      try {
+        parsedRules = JSON.parse(settingsData.evaluation_grade_bonuses || "{}");
+      } catch (_) {
+        parsedRules = {};
+      }
+    } else if (settingsData.evaluation_grade_bonuses && typeof settingsData.evaluation_grade_bonuses === "object") {
+      parsedRules = settingsData.evaluation_grade_bonuses;
+    }
+    companySettings = {
+      ...companySettings,
+      ...settingsData,
+      evaluation_grade_bonuses: { ...parsedRules }
+    };
   }
 
   const { data: empData, error: empError } = await db
     .from("employees")
-    .select("id, auth_id, full_name, email, role, employment_status, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus, job_title, monthly_evaluation")
+    .select("id, auth_id, full_name, email, role, employment_status, total_annual_days, used_days, remaining_days, base_salary, permission_hours, manual_bonus, job_title, monthly_evaluation, evaluation_bonus_mode")
     .order("id", { ascending: true });
 
   if (empError) {
@@ -96,8 +239,14 @@ async function loadAdminDashboard() {
     return;
   }
 
-  employeesList = empData || [];
+  employeesList = (empData || []).map((e) => ({
+    ...e,
+    evaluation_bonus_mode: e.evaluation_bonus_mode || "grade_mapped"
+  }));
+
   await loadMonthlyBonuses();
+  await loadMonthlyEvaluations(new Date().getFullYear());
+  populateEvalMonthSelector();
   renderBonusList();
   fillAlertOptions();
   renderMeetingEmployeePicker();
@@ -110,64 +259,290 @@ async function loadAdminDashboard() {
   await loadNotificationLog();
 }
 
-// ---------- إعدادات الشركة (المدير) ----------
+// ---------- إعدادات الشركة الموحدة ----------
 function fillSettingsForm() {
-  const totalEl = document.getElementById("setting_total_days");
-  const minEl = document.getElementById("setting_bonus_min");
+  const nameInput = document.getElementById("companyNameInput");
+  const daysInput = document.getElementById("defaultAnnualDaysInput");
+  const bonusPctInput = document.getElementById("bonusMinPctInput");
+  const warningLimitInput = document.getElementById("warningLimitDaysInput");
+  const hoursPerDayInput = document.getElementById("hoursPerLeaveDayInput");
+  const hoursInput = document.getElementById("maxPermissionHoursInput");
+  const bonusInput = document.getElementById("bonusAmountInput");
   const addFormTotal = document.getElementById("total_annual_days");
 
-  // الرصيد الكلي: ناخده من أول موظف (لأنه متطبق على الكل)
-  const currentTotal = employeesList.length > 0
-    ? numOr(employeesList[0].total_annual_days, 21)
-    : 21;
+  const defaultAnnual = numOr(
+    companySettings.default_annual_days ?? employeesList[0]?.total_annual_days,
+    21
+  );
 
-  if (totalEl) totalEl.value = currentTotal;
-  if (minEl) minEl.value = numOr(companySettings.bonus_min_remaining_days, 5);
-  if (addFormTotal) addFormTotal.value = currentTotal;
+  if (nameInput) nameInput.value = companySettings.company_name ?? "الشركة";
+  if (daysInput) daysInput.value = defaultAnnual;
+  if (bonusPctInput) bonusPctInput.value = numOr(companySettings.bonus_min_remaining_days, 50);
+  if (warningLimitInput) warningLimitInput.value = numOr(companySettings.warning_limit_days, 15);
+  if (hoursPerDayInput) hoursPerDayInput.value = numOr(companySettings.hours_per_leave_day, 8);
+  if (hoursInput) hoursInput.value = numOr(companySettings.max_permission_hours, 5);
+  if (bonusInput) bonusInput.value = numOr(companySettings.bonus_amount, 0);
+  renderGradeBonusRulesEditor(getGradeBonusesMap());
+  if (addFormTotal && addFormTotal.value === "") addFormTotal.placeholder = `افتراضي (${defaultAnnual})`;
 }
 
-async function saveCompanySettings(event) {
+async function handleSaveCompanySettings(event) {
   event.preventDefault();
 
-  const totalDays = Number(document.getElementById("setting_total_days").value);
-  const bonusMin = Number(document.getElementById("setting_bonus_min").value);
+  const msgEl = document.getElementById("companySettingsMsg");
+  if (msgEl) msgEl.textContent = "";
 
-  if ([totalDays, bonusMin].some((n) => Number.isNaN(n) || n < 0)) {
-    alert("يرجى إدخال أرقام صحيحة (صفر أو أكثر)");
+  const companyName = document.getElementById("companyNameInput")?.value.trim() || "الشركة";
+  const defaultAnnualDays = Number(document.getElementById("defaultAnnualDaysInput")?.value);
+  const bonusMinPct = Number(document.getElementById("bonusMinPctInput")?.value);
+  const warningLimitDays = Number(document.getElementById("warningLimitDaysInput")?.value);
+  const hoursPerLeaveDay = Number(document.getElementById("hoursPerLeaveDayInput")?.value);
+  const maxPermissionHours = Number(document.getElementById("maxPermissionHoursInput")?.value);
+  const bonusAmount = Number(document.getElementById("bonusAmountInput")?.value);
+  const gradeBonuses = collectGradeBonusRulesFromForm();
+
+  const numericValues = [
+    defaultAnnualDays,
+    bonusMinPct,
+    warningLimitDays,
+    hoursPerLeaveDay,
+    maxPermissionHours,
+    bonusAmount,
+    ...Object.values(gradeBonuses)
+  ];
+
+  if (numericValues.some((n) => !Number.isFinite(n) || n < 0)) {
+    if (msgEl) {
+      msgEl.style.color = "#dc2626";
+      msgEl.textContent = "يرجى إدخال أرقام صحيحة (صفر أو أكثر).";
+    }
     return;
   }
 
-  if (!confirm(`سيتم تغيير الحد الأقصى للإجازات إلى ${totalDays} يوم لجميع الموظفين. هل تريد المتابعة؟`)) {
-    return;
-  }
+  const payload = {
+    company_name: companyName,
+    default_annual_days: defaultAnnualDays,
+    bonus_min_remaining_days: bonusMinPct,
+    warning_limit_days: warningLimitDays,
+    hours_per_leave_day: hoursPerLeaveDay > 0 ? hoursPerLeaveDay : 8,
+    max_permission_hours: maxPermissionHours,
+    bonus_amount: bonusAmount,
+    evaluation_grade_bonuses: gradeBonuses
+  };
 
-  // 1) حفظ حد البونص
-  const { error: settingsError } = await db
+  const targetId = currentCompanySettingsId ?? 1;
+  const { error } = await db
     .from("company_settings")
-    .update({ bonus_min_remaining_days: bonusMin })
-    .eq("id", 1);
+    .upsert({ id: targetId, ...payload }, { onConflict: "id" });
 
-  if (settingsError) {
-    alert("تعذر حفظ الإعدادات: " + settingsError.message);
+  if (error) {
+    if (msgEl) {
+      msgEl.style.color = "#dc2626";
+      msgEl.textContent = "حدث خطأ أثناء حفظ إعدادات الشركة: " + error.message;
+    }
     return;
   }
 
-  // 2) تطبيق الرصيد الكلي على كل الموظفين
-  const { error: empError } = await db
-    .from("employees")
-    .update({ total_annual_days: totalDays })
-    .not("id", "is", null);
+  companySettings = { ...companySettings, ...payload };
 
-  if (empError) {
-    alert("تم حفظ حد البونص، لكن تعذر تغيير الرصيد الكلي: " + empError.message);
-    return;
+  if (msgEl) {
+    msgEl.style.color = "#16a34a";
+    msgEl.textContent = "تم حفظ إعدادات الشركة ومبالغ التقييمات بنجاح دون المساس بأرصدة الموظفين الحالية.";
   }
 
-  alert("تم حفظ الإعدادات");
+  alert("تم حفظ إعدادات الشركة بنجاح.");
   await loadAdminDashboard();
 }
 
-// ---------- الخطوة 2: حساب الشارات والراتب الصافي ----------
+// ---------- التقييمات الشهرية (12 شهر) وحفظها وحذف بونص الشهر ----------
+function populateEvalMonthSelector() {
+  const sel = document.getElementById("eval_month_selector");
+  if (!sel) return;
+  if (sel.options.length === 0) {
+    MONTH_NAMES.forEach((name, idx) => {
+      sel.add(new Option(name, String(idx + 1)));
+    });
+    sel.addEventListener("change", () => {
+      selectedEvalMonth = Number(sel.value) || (new Date().getMonth() + 1);
+      renderEmployeesTable();
+    });
+  }
+  sel.value = String(selectedEvalMonth);
+}
+
+async function loadMonthlyEvaluations(year) {
+  monthlyEvaluationsMap = {};
+
+  const { data, error } = await db
+    .from("monthly_evaluations")
+    .select("employee_id, year, month, evaluation, bonus_mode, auto_bonus_amount")
+    .eq("year", year);
+
+  if (!error && Array.isArray(data)) {
+    data.forEach((row) => {
+      if (!monthlyEvaluationsMap[row.employee_id]) {
+        monthlyEvaluationsMap[row.employee_id] = {};
+      }
+      monthlyEvaluationsMap[row.employee_id][Number(row.month)] = {
+        evaluation: row.evaluation ?? "",
+        bonus_mode: row.bonus_mode || "grade_mapped",
+        auto_bonus_amount: Number(row.auto_bonus_amount) || 0
+      };
+    });
+  }
+
+  const currentMonth = new Date().getMonth() + 1;
+  employeesList.forEach((emp) => {
+    if (!monthlyEvaluationsMap[emp.id]) monthlyEvaluationsMap[emp.id] = {};
+    if (!monthlyEvaluationsMap[emp.id][currentMonth]) {
+      const bonusRec = monthlyBonuses.find((b) => b.employee_id === emp.id && Number(b.month) === currentMonth);
+      monthlyEvaluationsMap[emp.id][currentMonth] = {
+        evaluation: emp.monthly_evaluation ?? "",
+        bonus_mode: emp.evaluation_bonus_mode || "grade_mapped",
+        auto_bonus_amount: bonusRec ? Number(bonusRec.amount) : 0
+      };
+    }
+  });
+}
+
+async function persistSingleEmployeeEvaluation(emp, monthNum, evalText, chosenMode, sendAlertFlag = true) {
+  const year = new Date().getFullYear();
+  const cleanEval = String(evalText ?? "").trim();
+  const mode = chosenMode === "manual_only" ? "manual_only" : "grade_mapped";
+  const monthName = MONTH_NAMES[monthNum - 1] || `شهر ${monthNum}`;
+  const targetSalaryMonthName = nextMonthName(monthNum);
+
+  const prevRec = getEvalRecord(emp.id, monthNum);
+  const prevMode = prevRec.bonus_mode || "grade_mapped";
+
+  let computedBonus = 0;
+  if (mode === "grade_mapped") {
+    computedBonus = cleanEval ? resolveBonusByEvaluation(cleanEval) : 0;
+  } else {
+    computedBonus = 0;
+  }
+
+  if (!monthlyEvaluationsMap[emp.id]) monthlyEvaluationsMap[emp.id] = {};
+  monthlyEvaluationsMap[emp.id][monthNum] = {
+    evaluation: cleanEval,
+    bonus_mode: mode,
+    auto_bonus_amount: computedBonus
+  };
+
+  await db
+    .from("monthly_evaluations")
+    .upsert(
+      {
+        employee_id: emp.id,
+        year,
+        month: monthNum,
+        evaluation: cleanEval,
+        bonus_mode: mode,
+        auto_bonus_amount: computedBonus,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: "employee_id,year,month" }
+    );
+
+  if (monthNum === new Date().getMonth() + 1) {
+    await db
+      .from("employees")
+      .update({ monthly_evaluation: cleanEval || null })
+      .eq("id", emp.id);
+    emp.monthly_evaluation = cleanEval || null;
+  }
+
+  if (mode === "grade_mapped") {
+    const publishBonus = computedBonus > 0;
+    const ok = await setMonthlyBonus(emp.id, year, monthNum, computedBonus, publishBonus);
+    if (ok && cleanEval && sendAlertFlag) {
+      const msg = `تم إضافة تقييمك الشهري لشهر ${monthName} وسيتم إضافة البونص وقدره ${computedBonus} جنيه مع مرتب شهر ${targetSalaryMonthName}`;
+      await notifyEmployee(emp.id, msg);
+    }
+  } else if (mode === "manual_only") {
+    if (prevMode === "grade_mapped") {
+      await setMonthlyBonus(emp.id, year, monthNum, 0, false);
+    }
+    if (cleanEval && sendAlertFlag) {
+      await notifyEmployee(emp.id, `تم إضافة تقييمك الشهري لشهر ${monthName}`);
+    }
+  }
+}
+
+async function saveAllVisibleEvaluations() {
+  const monthNum = selectedEvalMonth || (new Date().getMonth() + 1);
+  const saveBtn = document.getElementById("saveEvaluationsBtn");
+  if (saveBtn) saveBtn.disabled = true;
+
+  try {
+    const rows = Array.from(document.querySelectorAll("#employeesTableBody tr"));
+    for (const tr of rows) {
+      const empId = tr.dataset.employeeId;
+      const emp = employeesList.find((e) => String(e.id) === String(empId));
+      if (!emp) continue;
+
+      const evalInput = tr.querySelector(".monthly-eval-input");
+      const modeSelect = tr.querySelector(".monthly-eval-mode");
+      if (!evalInput || !modeSelect) continue;
+
+      const nextVal = evalInput.value.trim();
+      const nextMode = modeSelect.value;
+      const prevVal = evalInput.dataset.lastSaved ?? "";
+      const prevMode = modeSelect.dataset.lastMode ?? "grade_mapped";
+      const changed = nextVal !== prevVal || nextMode !== prevMode;
+
+      await persistSingleEmployeeEvaluation(emp, monthNum, nextVal, nextMode, changed);
+    }
+
+    await loadMonthlyBonuses();
+    renderBonusList();
+    renderEmployeesTable();
+    alert("تم حفظ التقييمات وإعدادات البونص بنجاح.");
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+async function clearAllBonusesForSelectedMonth() {
+  const monthNum = selectedEvalMonth || (new Date().getMonth() + 1);
+  const monthLabel = MONTH_NAMES[monthNum - 1] || `شهر ${monthNum}`;
+  const year = new Date().getFullYear();
+
+  const confirmed = confirm(`تأكيد حذف كل البونص المحطوط لكل الموظفين في شهر ${monthLabel} ${year}؟`);
+  if (!confirmed) return;
+
+  const btn = document.getElementById("clearAllMonthBonusesBtn");
+  if (btn) btn.disabled = true;
+
+  try {
+    const { error: delErr } = await db
+      .from("monthly_bonuses")
+      .delete()
+      .eq("year", year)
+      .eq("month", monthNum);
+
+    if (delErr) {
+      alert("تعذر حذف بونص الشهر: " + delErr.message);
+      return;
+    }
+
+    await db
+      .from("monthly_evaluations")
+      .update({ auto_bonus_amount: 0, updated_at: new Date().toISOString() })
+      .eq("year", year)
+      .eq("month", monthNum);
+
+    await loadMonthlyBonuses();
+    await loadMonthlyEvaluations(year);
+    renderBonusList();
+    renderEmployeesTable();
+    alert(`تم حذف كل البونص المسجل في شهر ${monthLabel} ${year} بنجاح.`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ---------- حساب الشارات والنسب المئوية والراتب الصافي ----------
 function calculateEmployeeStats(emp) {
   const baseSalary = Number(emp.base_salary) || 0;
   const totalAnnualDays = Number(emp.total_annual_days) || 0;
@@ -175,34 +550,35 @@ function calculateEmployeeStats(emp) {
   const permissionHours = Number(emp.permission_hours) || 0;
 
   const hoursPerLeaveDay = numOr(companySettings.hours_per_leave_day, 8) || 8;
+  const maxPermissionHours = numOr(companySettings.max_permission_hours, 5);
   const warningLimitDays = numOr(companySettings.warning_limit_days, 15);
-  const bonusMinRemainingDays = numOr(companySettings.bonus_min_remaining_days, 5);
+  const bonusMinPct = numOr(companySettings.bonus_min_remaining_days, 50);
 
-  // الأذونات تتحول لأيام وتتحسب مع المستهلك
-  const extraDays = Math.floor(permissionHours / hoursPerLeaveDay);
-  const effectiveUsedDays = usedDays + extraDays;
-  const effectiveRemainingDays = totalAnnualDays - effectiveUsedDays;
+  const excessHours = Math.max(0, permissionHours - maxPermissionHours);
+  const extraDays = excessHours / hoursPerLeaveDay;
+  const effectiveUsedDays = Number((usedDays + extraDays).toFixed(2));
+  const effectiveRemainingDays = Number((totalAnnualDays - effectiveUsedDays).toFixed(2));
+  const remainingPct = totalAnnualDays > 0
+    ? Number(((effectiveRemainingDays / totalAnnualDays) * 100).toFixed(1))
+    : 0;
   const dailyRate = baseSalary / 30;
 
   let deduction = 0;
-  const bonus = Number(emp.manual_bonus) || 0; // المدير هو اللي بيحدده
+  const bonus = Number(emp.manual_bonus) || 0;
   const badges = [];
 
-  // خصم لو الرصيد الفعلي بالسالب
   if (effectiveRemainingDays < 0) {
     deduction = Math.abs(effectiveRemainingDays) * dailyRate;
   }
 
-  const bonusEligible = effectiveRemainingDays > bonusMinRemainingDays;
+  const bonusEligible = effectiveRemainingDays >= 0 && remainingPct > bonusMinPct;
 
-  // التحذير لا يظهر لمن استحق البونص
   if (effectiveRemainingDays <= warningLimitDays && !bonusEligible) {
-    badges.push("تجاوز حد التنبيه");
+    badges.push(`تجاوز حد التنبيه (المتبقي ${remainingPct}%)`);
   }
 
-  // شارة للمدير بس، من غير إضافة أي مبلغ تلقائي
   if (bonusEligible) {
-    badges.push(`مؤهل للبونص (المتبقي ${effectiveRemainingDays} يوم)`);
+    badges.push(`مؤهل للبونص (المتبقي ${effectiveRemainingDays} يوم / ${remainingPct}% > ${bonusMinPct}%)`);
   }
 
   const yearProgress = totalAnnualDays > 0
@@ -216,6 +592,8 @@ function calculateEmployeeStats(emp) {
     badges,
     effectiveUsedDays,
     effectiveRemainingDays,
+    remainingPct,
+    yearProgress,
     netSalary: netSalary.toFixed(2)
   };
 }
@@ -225,13 +603,26 @@ function renderEmployeesTable() {
   if (!tbody) return;
   tbody.innerHTML = "";
 
+  const monthNum = selectedEvalMonth || (new Date().getMonth() + 1);
+  const monthLabel = MONTH_NAMES[monthNum - 1] || `شهر ${monthNum}`;
+
   employeesList.forEach((emp) => {
     const stats = calculateEmployeeStats(emp);
+    const evalRec = getEvalRecord(emp.id, monthNum);
+    const currentRowMode = evalRec.bonus_mode || emp.evaluation_bonus_mode || "grade_mapped";
+    const monthBonusRec = monthlyBonuses.find(
+      (b) => b.employee_id === emp.id && Number(b.month) === Number(monthNum)
+    );
+    const monthBonusVal = monthBonusRec ? Number(monthBonusRec.amount) : Number(evalRec.auto_bonus_amount || 0);
+    const modeLabel = currentRowMode === "grade_mapped"
+      ? "تقييم + مبلغ"
+      : "تقييم فقط";
+
     const badgesHtml = stats.badges.map((badge) => {
       let badgeClass = "status-yellow";
       if (badge.includes("مؤهل للبونص")) badgeClass = "status-green";
       else if (badge.includes("تجاوز حد التنبيه")) badgeClass = "status-red";
-      return `<span class="status-badge ${badgeClass}">${badge}</span>`;
+      return `<span class="status-badge ${badgeClass}">${escapeHtml(badge)}</span>`;
     }).join(" ");
 
     const tr = document.createElement("tr");
@@ -241,47 +632,43 @@ function renderEmployeesTable() {
       <td>${escapeHtml(emp.job_title || "-")}</td>
       <td>${Number(emp.total_annual_days) || 0}</td>
       <td>${stats.effectiveUsedDays}</td>
-      <td>${stats.effectiveRemainingDays}</td>
+      <td>${stats.effectiveRemainingDays} (${stats.remainingPct}%)</td>
       <td>${Number(emp.permission_hours) || 0}</td>
       <td>${(Number(emp.base_salary) || 0).toFixed(2)}</td>
       <td>${stats.netSalary}</td>
+      <td>${escapeHtml(modeLabel)}</td>
       <td>
-        <input
-          type="text"
-          class="monthly-eval-input"
-          data-emp-id="${escapeHtml(emp.id)}"
-          value="${escapeHtml(emp.monthly_evaluation ?? "")}"
-          placeholder="اكتب التقييم..."
-          style="min-width: 130px; padding: 6px 8px;"
-        />
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <input
+            type="text"
+            class="monthly-eval-input"
+            data-emp-id="${escapeHtml(emp.id)}"
+            value="${escapeHtml(evalRec.evaluation ?? "")}"
+            placeholder="تقييم ${escapeHtml(monthLabel)}..."
+            style="min-width: 110px; padding: 6px 8px;"
+          />
+          <select class="monthly-eval-mode" style="padding: 6px;">
+            <option value="grade_mapped" ${currentRowMode === "grade_mapped" ? "selected" : ""}>تقييم + مبلغ</option>
+            <option value="manual_only" ${currentRowMode === "manual_only" ? "selected" : ""}>تقييم فقط</option>
+          </select>
+          <span class="status-badge status-green" style="white-space: nowrap;">
+            بونص ${escapeHtml(monthLabel)}: ${monthBonusVal.toFixed(0)} ج
+          </span>
+        </div>
       </td>
       <td>${badgesHtml}</td>
     `;
 
     const evalInput = tr.querySelector(".monthly-eval-input");
-    if (evalInput) {
-      evalInput.dataset.lastSaved = emp.monthly_evaluation ?? "";
-      const commitEval = async () => {
-        const nextVal = evalInput.value.trim();
-        if (nextVal === (evalInput.dataset.lastSaved ?? "")) return;
-        const valueToSave = nextVal === "" ? null : nextVal;
-        const { error } = await db
-          .from("employees")
-          .update({ monthly_evaluation: valueToSave })
-          .eq("id", emp.id);
-        if (error) {
-          alert("تعذر حفظ التقييم الشهري: " + error.message);
-          evalInput.value = evalInput.dataset.lastSaved ?? "";
-          return;
-        }
-        emp.monthly_evaluation = valueToSave;
-        evalInput.dataset.lastSaved = nextVal;
-      };
-      evalInput.addEventListener("blur", commitEval);
-      evalInput.addEventListener("keydown", (e) => {
+    const modeSelect = tr.querySelector(".monthly-eval-mode");
+
+    if (evalInput && modeSelect) {
+      evalInput.dataset.lastSaved = evalRec.evaluation ?? "";
+      modeSelect.dataset.lastMode = currentRowMode;
+      evalInput.addEventListener("keydown", async (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          evalInput.blur();
+          await saveAllVisibleEvaluations();
         }
       });
     }
@@ -291,9 +678,6 @@ function renderEmployeesTable() {
 }
 
 // ---------- البونص الشهري ----------
-// صافي الراتب في الجدول بيحسب بونص الشهر الحالي (منشور أو محجوب)
-let monthlyBonuses = [];
-
 async function loadMonthlyBonuses() {
   const { data, error } = await db
     .from("monthly_bonuses")
@@ -310,7 +694,7 @@ async function loadMonthlyBonuses() {
 
   const month = new Date().getMonth() + 1;
   employeesList.forEach((emp) => {
-    const current = monthlyBonuses.find((b) => b.employee_id === emp.id && b.month === month);
+    const current = monthlyBonuses.find((b) => b.employee_id === emp.id && Number(b.month) === month);
     emp.manual_bonus = current ? Number(current.amount) : 0;
   });
 }
@@ -363,16 +747,56 @@ function renderBonusList() {
 }
 
 async function setMonthlyBonus(employeeId, year, month, amount, publish) {
-  const { error } = await db.rpc("set_monthly_bonus", {
+  const numericAmount = Number(amount) || 0;
+
+  if (numericAmount === 0) {
+    const { error: delErr } = await db
+      .from("monthly_bonuses")
+      .delete()
+      .eq("employee_id", employeeId)
+      .eq("year", year)
+      .eq("month", month);
+
+    if (delErr) {
+      console.warn("تعذر حذف البونص الصفري من monthly_bonuses:", delErr.message);
+    }
+    return true;
+  }
+
+  const { error: rpcError } = await db.rpc("set_monthly_bonus", {
     p_employee_id: employeeId,
     p_year: year,
     p_month: month,
-    p_amount: amount,
-    p_publish: publish
+    p_amount: numericAmount,
+    p_publish: Boolean(publish)
   });
 
-  if (error) alert("تعذر حفظ البونص: " + error.message);
-  return !error;
+  if (!rpcError) {
+    return true;
+  }
+
+  console.warn("فشل RPC set_monthly_bonus، جارٍ المحاولة بـ upsert:", rpcError.message);
+
+  const { error: upErr } = await db
+    .from("monthly_bonuses")
+    .upsert(
+      {
+        employee_id: employeeId,
+        year,
+        month,
+        amount: numericAmount,
+        published: Boolean(publish)
+      },
+      { onConflict: "employee_id,year,month" }
+    );
+
+  if (upErr) {
+    console.error("فشل upsert في monthly_bonuses:", upErr);
+    alert("تعذر حفظ البونص في قاعدة البيانات: " + upErr.message);
+    return false;
+  }
+
+  return true;
 }
 
 // ---------- تنبيهات المدير للموظف وتنبيهات الاجتماعات ----------
@@ -633,7 +1057,6 @@ async function loadNotificationLog() {
   box.replaceChildren(table);
 }
 
-// حذف نهائي: التنبيه بيتمسح من عند المدير والموظف
 async function deleteNotification(notificationId, button) {
   if (!confirm("حذف التنبيه نهائياً من عندك ومن عند الموظف؟")) return;
   button.disabled = true;
@@ -712,7 +1135,6 @@ async function fetchSalaryHistory() {
   return history;
 }
 
-// 12 خانة: المرتب الجديد بيتحسب من الشهر اللي فيه تاريخه، والشهور اللي لسه مجتش فاضية
 function monthlySalaries(emp, history, year, today = new Date()) {
   const changes = history
     .filter((h) => h.employee_id === emp.id)
@@ -736,7 +1158,7 @@ function todayString() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-// ---------- تعديل المرتب والوظيفة ----------
+// ---------- تعديل بيانات موظف + إضافة أيام إجازة إضافية لموظف ----------
 function fillEditOptions() {
   const select = document.getElementById("edit_employee");
   if (!select) return;
@@ -745,12 +1167,15 @@ function fillEditOptions() {
   fillEditFields();
 }
 
-// لما تختار موظف بنعرض بياناته الحالية عشان تعدل عليها
 function fillEditFields() {
   const id = document.getElementById("edit_employee").value;
   const emp = employeesList.find((e) => String(e.id) === id);
   document.getElementById("edit_salary").value = emp ? numOr(emp.base_salary, 0) : "";
   document.getElementById("edit_job_title").value = emp?.job_title || "";
+  const modeSelect = document.getElementById("edit_bonus_mode");
+  if (modeSelect) modeSelect.value = emp?.evaluation_bonus_mode || "grade_mapped";
+  const extraInput = document.getElementById("edit_extra_leave_days");
+  if (extraInput) extraInput.value = "";
   const dateInput = document.getElementById("edit_salary_date");
   dateInput.value = "";
   dateInput.max = todayString();
@@ -763,9 +1188,16 @@ async function saveEmployeeEdit(event) {
   const rawSalary = document.getElementById("edit_salary").value;
   const base_salary = Number(rawSalary);
   const job_title = document.getElementById("edit_job_title").value.trim() || null;
+  const bonusMode = document.getElementById("edit_bonus_mode")?.value || "grade_mapped";
+  const extraLeaveDays = Number(document.getElementById("edit_extra_leave_days")?.value || 0);
 
   if (!employeeId || rawSalary === "" || !Number.isFinite(base_salary) || base_salary < 0) {
     alert("اختر الموظف واكتب مرتب صحيح");
+    return;
+  }
+
+  if (!Number.isFinite(extraLeaveDays) || extraLeaveDays < 0) {
+    alert("عدد الأيام الإضافية يجب أن يكون رقماً صحيحاً صفر أو أكثر");
     return;
   }
 
@@ -784,10 +1216,15 @@ async function saveEmployeeEdit(event) {
   }
 
   const jobChanged = job_title !== (emp?.job_title || null);
+  const newTotalDays = Number(emp?.total_annual_days || 0) + extraLeaveDays;
 
   const { data, error } = await db
     .from("employees")
-    .update({ job_title })
+    .update({
+      job_title,
+      evaluation_bonus_mode: bonusMode,
+      total_annual_days: newTotalDays
+    })
     .eq("id", employeeId)
     .select("id");
 
@@ -815,12 +1252,15 @@ async function saveEmployeeEdit(event) {
   if (jobChanged && job_title) {
     await notifyEmployee(employeeId, `تم تحديث وظيفتك إلى: ${job_title}`);
   }
+  if (extraLeaveDays > 0) {
+    await notifyEmployee(employeeId, `تمت إضافة ${extraLeaveDays} يوم إجازة إضافي إلى رصيدك الكلي`);
+  }
 
   alert("تم حفظ التعديل");
   await loadAdminDashboard();
 }
 
-// ---------- الخطوة 3أ: إضافة موظف جديد ----------
+// ---------- إضافة موظف جديد ----------
 async function addEmployee(event) {
   event.preventDefault();
 
@@ -833,12 +1273,20 @@ async function addEmployee(event) {
   const email = document.getElementById("email").value.trim();
   const role = document.getElementById("role").value;
   const job_title = document.getElementById("job_title").value.trim() || null;
-  const total_annual_days = Number(document.getElementById("total_annual_days").value) || 0;
+  const rawDays = document.getElementById("total_annual_days")?.value.trim();
+  const defaultDays = numOr(companySettings.default_annual_days, 21);
+  const total_annual_days = rawDays === "" ? defaultDays : Number(rawDays);
   const base_salary = Number(document.getElementById("base_salary").value) || 0;
   const permission_hours = Number(document.getElementById("permission_hours")?.value) || 0;
+  const evaluation_bonus_mode = document.getElementById("evaluation_bonus_mode_new")?.value || "grade_mapped";
 
   if (!full_name || !email) {
     alert("الاسم والبريد الإلكتروني مطلوبان");
+    return;
+  }
+
+  if (!Number.isFinite(total_annual_days) || total_annual_days < 0) {
+    alert("يرجى إدخال رصيد إجازات صحيح");
     return;
   }
 
@@ -852,7 +1300,8 @@ async function addEmployee(event) {
         total_annual_days,
         base_salary,
         permission_hours,
-        job_title
+        job_title,
+        evaluation_bonus_mode
       }
     ]);
 
@@ -862,17 +1311,11 @@ async function addEmployee(event) {
   }
 
   document.getElementById("addEmployeeForm").reset();
+  fillSettingsForm();
   await loadAdminDashboard();
 }
 
 // ---------- إجازات كل موظف مقسمة على شهور السنة ----------
-const MONTH_NAMES = [
-  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-];
-
-// بيرجع { employee_id: [12 رقم] } من الإجازات المقبولة بس
-// الإجازة اللي بتعدي من شهر للتاني، كل يوم فيها بيتحسب في شهره
 function groupLeavesByMonth(leaves, year) {
   const totals = {};
 
@@ -893,11 +1336,10 @@ function groupLeavesByMonth(leaves, year) {
 }
 
 async function fetchMonthlyLeaves(year) {
-  const pageSize = 1000; // أقصى عدد صفوف Supabase بيرجعه في المرة
+  const pageSize = 1000;
   const leaves = [];
 
   for (let from = 0; ; from += pageSize) {
-    // بنبدأ من السنة اللي فاتت عشان الإجازة اللي بدأت في ديسمبر وكملت في يناير
     const { data, error } = await db
       .from("leaves")
       .select("id, employee_id, start_date, days_count")
@@ -915,7 +1357,7 @@ async function fetchMonthlyLeaves(year) {
   return groupLeavesByMonth(leaves, year);
 }
 
-// ---------- الخطوة 3ب: تصدير CSV لبرنامج C++ ----------
+// ---------- تصدير CSV لبرنامج C++ ----------
 async function exportEmployeesCSV() {
   const year = new Date().getFullYear();
   let monthly;
@@ -935,11 +1377,11 @@ async function exportEmployeesCSV() {
     "total_annual_days",
     "used_days",
     "permission_hours",
-    "bonus_min_remaining_days",
+    "bonus_min_remaining_pct",
     "warning_limit_days",
     "hours_per_leave_day",
     "manual_bonus",
-    // أعمدة الشهور لازم تفضل في الآخر عشان برنامج C++ بيقرأ بالترتيب
+    "max_permission_hours",
     ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`),
     "الوظيفة",
     ...MONTH_NAMES.map((month) => `مرتب ${month} ${year}`)
@@ -952,22 +1394,21 @@ async function exportEmployeesCSV() {
     Number(emp.total_annual_days ?? 0),
     Number(emp.used_days ?? 0),
     Number(emp.permission_hours ?? 0),
-    numOr(companySettings.bonus_min_remaining_days, 5),
+    numOr(companySettings.bonus_min_remaining_days, 50),
     numOr(companySettings.warning_limit_days, 15),
     numOr(companySettings.hours_per_leave_day, 8),
     Number(emp.manual_bonus ?? 0),
+    numOr(companySettings.max_permission_hours, 5),
     ...(monthly[emp.id] || Array(12).fill(0)),
     protectCsvText(emp.job_title).replace(/[",\r\n]/g, " "),
     ...monthlySalaries(emp, salaryHistory, year)
   ].join(","));
-  // ترك سطر فاضي بين كل موظف والتاني بدون فواصل زائدة
+
   const spacedRows = rows.flatMap((row, index) =>
     index < rows.length - 1 ? [row, ""] : [row]
   );
 
   const csvContent = [headers.join(","), ...spacedRows].join("\r\n");
-
-  // BOM عشان Excel يعرض العربي صح
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
 
@@ -990,7 +1431,6 @@ function crc32(bytes) {
   return (crc ^ -1) >>> 0;
 }
 
-// ملف xlsx عبارة عن zip فيه ملفات XML (من غير ضغط)
 function zipFiles(files) {
   const encoder = new TextEncoder();
   const parts = [];
@@ -1024,7 +1464,6 @@ function zipFiles(files) {
   });
 }
 
-// rows: صفوف من خلايا، والخلية ممكن تكون { value, style } (1 = عنوان، 2 = أصفر)
 function buildXlsx(rows) {
   const columnName = (i) => (i >= 26 ? columnName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
   const clean = (text) => escapeHtml(String(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ""));
@@ -1042,7 +1481,9 @@ function buildXlsx(rows) {
   const pack = "http://schemas.openxmlformats.org/package/2006";
   const type = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const fill = (color) => `<fill><patternFill patternType="solid"><fgColor rgb="${color}"/></patternFill></fill>`;
-  const xf = (font, fillId) => `<xf numFmtId="0" fontId="${font}" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>`;
+  const xf = (font, fillId) => `<xf numFmtId="0" fontId="${font}" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`;
+
+  const colCount = Math.max(1, ...(rows.map((r) => r.length)));
 
   return zipFiles({
     "[Content_Types].xml": `${xml}<Types xmlns="${pack}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${type}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${type}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${type}.styles+xml"/></Types>`,
@@ -1050,7 +1491,7 @@ function buildXlsx(rows) {
     "xl/workbook.xml": `${xml}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="الموظفين" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `${xml}<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
     "xl/styles.xml": `${xml}<styleSheet xmlns="${main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("FFDDEBF7")}${fill("FFFFFF00")}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3">${xf(0, 0)}${xf(1, 2)}${xf(1, 3)}</cellXfs></styleSheet>`,
-    "xl/worksheets/sheet1.xml": `${xml}<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="${rows[0].length}" width="18" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`
+    "xl/worksheets/sheet1.xml": `${xml}<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="${colCount}" width="22" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`
   });
 }
 
@@ -1062,40 +1503,78 @@ async function exportEmployeesExcel() {
     monthly = await fetchMonthlyLeaves(year);
     salaryHistory = await fetchSalaryHistory();
     await loadMonthlyBonuses();
+    await loadMonthlyEvaluations(year);
   } catch (error) {
     alert("تعذر تحميل البيانات، الملف متصدرش: " + error.message);
     return;
   }
 
+  const monthlyEvalAndBonusHeaders = [];
+  MONTH_NAMES.forEach((m) => {
+    monthlyEvalAndBonusHeaders.push(`تقييم ${m} ${year}`, `بونص ${m} ${year}`);
+  });
+
   const headers = [
-    "الاسم", "الوظيفة", "المرتب الأساسي", "الرصيد الكلي", "المستهلك", "المتبقي", "ساعات الأذونات",
+    "الاسم",
+    "الوظيفة",
+    "المرتب الأساسي",
+    "الرصيد الكلي",
+    "المستهلك",
+    "المتبقي",
+    "خصم الإجازات (بدون ساعات)",
+    "خصم الإجازات (بعد الساعات)",
+    "ساعات الأذونات",
     "إنذار الإجازات",
-    "تقييم شهري",
-    ...MONTH_NAMES.map((m) => `بونص ${m} ${year}`),
+    ...monthlyEvalAndBonusHeaders,
     ...MONTH_NAMES.map((m) => `إجازات ${m} ${year}`),
     ...MONTH_NAMES.map((m) => `مرتب ${m} ${year}`)
   ].map((value) => ({ value, style: 1 }));
 
-  const limit = numOr(companySettings.warning_limit_days, 5);
+  const limit = numOr(companySettings.warning_limit_days, 15);
 
   const rows = employeesList.map((emp) => {
     const stats = calculateEmployeeStats(emp);
-    const bonuses = MONTH_NAMES.map((_, i) => {
-      const found = monthlyBonuses.find((b) => b.employee_id === emp.id && b.month === i + 1);
-      return found ? Number(found.amount) : "";
+    const totalAnnualDays = Number(emp.total_annual_days) || 0;
+    const rawUsedDays = Number(emp.used_days) || 0;
+
+    // المتبقي من الإجازات فقط بدون ساعات الإذن الزائدة
+    const remainingWithoutHours = Number((totalAnnualDays - rawUsedDays).toFixed(2));
+    const leaveDeductionDaysWithoutHours = remainingWithoutHours < 0
+      ? Number(Math.abs(remainingWithoutHours).toFixed(2))
+      : 0;
+
+    // المتبقي بعد إضافة أيام الساعات الزائدة
+    const leaveDeductionDaysAfterHours = stats.effectiveRemainingDays < 0
+      ? Number(Math.abs(stats.effectiveRemainingDays).toFixed(2))
+      : 0;
+
+    const evalAndBonusCells = [];
+
+    MONTH_NAMES.forEach((_, i) => {
+      const mNum = i + 1;
+      const evalRec = getEvalRecord(emp.id, mNum);
+      const foundBonus = monthlyBonuses.find(
+        (b) => b.employee_id === emp.id && Number(b.month) === mNum
+      );
+      const bonusAmount = foundBonus ? Number(foundBonus.amount) : Number(evalRec.auto_bonus_amount || 0);
+      const evalText = String(evalRec.evaluation ?? "").trim() || "-";
+      const bonusNum = Number.isFinite(bonusAmount) && bonusAmount > 0 ? bonusAmount : 0;
+
+      evalAndBonusCells.push(evalText, bonusNum);
     });
 
     return [
-      emp.full_name,
+      emp.full_name || "-",
       emp.job_title || "-",
       Number(emp.base_salary ?? 0),
-      Number(emp.total_annual_days ?? 0),
+      totalAnnualDays,
       stats.effectiveUsedDays,
       stats.effectiveRemainingDays,
+      leaveDeductionDaysWithoutHours,
+      leaveDeductionDaysAfterHours,
       Number(emp.permission_hours ?? 0),
       stats.effectiveRemainingDays <= limit ? { value: 1, style: 2 } : "",
-      emp.monthly_evaluation ?? "",
-      ...bonuses,
+      ...evalAndBonusCells,
       ...(monthly[emp.id] || Array(12).fill(0)),
       ...monthlySalaries(emp, salaryHistory, year)
     ];
@@ -1116,7 +1595,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==========================================
-// مهام شخص 4 - الخطوة 1: تسجيل إجازة لموظف
+// تسجيل إجازة لموظف (من الفورم أو المودال)
 // ==========================================
 function populateLeaveEmployeesDropdown() {
   const select = document.getElementById("leaveEmployeeSelect");
@@ -1138,7 +1617,7 @@ function populateLeaveEmployeesDropdown() {
 
 function openLeaveModal(preselectedEmployeeId = null) {
   const modal = document.getElementById("leaveModal");
-  const form = document.getElementById("addLeaveForm");
+  const form = document.getElementById("modalAddLeaveForm");
   const errorEl = document.getElementById("leaveErrorMsg");
   const select = document.getElementById("leaveEmployeeSelect");
 
@@ -1179,10 +1658,11 @@ function updateLeaveRemainingHint() {
 async function handleAddLeave(event) {
   event.preventDefault();
 
-  const select = document.getElementById("leaveEmployeeSelect");
-  const startDateInput = document.getElementById("leaveStartDate");
-  const daysCountInput = document.getElementById("leaveDaysCount");
-  const reasonInput = document.getElementById("leaveReason");
+  const isModal = event.target?.id === "modalAddLeaveForm";
+  const select = document.getElementById(isModal ? "leaveEmployeeSelect" : "leave_employee");
+  const startDateInput = document.getElementById(isModal ? "leaveStartDate" : "leave_start");
+  const daysCountInput = document.getElementById(isModal ? "leaveDaysCount" : "leave_days");
+  const reasonInput = document.getElementById(isModal ? "leaveReason" : "leave_reason");
   const errorEl = document.getElementById("leaveErrorMsg");
 
   if (errorEl) errorEl.textContent = "";
@@ -1194,27 +1674,17 @@ async function handleAddLeave(event) {
 
   if (!employeeId) {
     if (errorEl) errorEl.textContent = "يرجى اختيار موظف أولاً.";
+    else alert("يرجى اختيار موظف أولاً.");
     return;
   }
 
   if (!startDate || !daysCount || daysCount <= 0) {
     if (errorEl) errorEl.textContent = "يرجى إدخال تاريخ بداية صحيح وعدد أيام أكبر من صفر.";
+    else alert("يرجى إدخال تاريخ بداية صحيح وعدد أيام أكبر من صفر.");
     return;
   }
 
-  const selectedEmp = employeesList.find((item) => String(item.id) === String(employeeId));
-  const remainingDays = Number(selectedEmp?.remaining_days ?? 0);
-
-  // منع تسجيل الإجازة إذا كان days_count > remaining_days
-  if (daysCount > remainingDays) {
-    if (errorEl) {
-      errorEl.textContent = `لا يمكن تسجيل الإجازة: عدد الأيام (${daysCount}) أكبر من الرصيد المتبقي للموظف (${remainingDays} يوم).`;
-    }
-    return;
-  }
-
-  // نسجل الإجازة الأول، وبعدين نقبلها زي زرار "قبول" عشان الداتابيز تخصمها
-  const { data: newLeave, error } = await supabaseClient
+  const { data: newLeave, error } = await db
     .from("leaves")
     .insert([
       {
@@ -1222,18 +1692,19 @@ async function handleAddLeave(event) {
         start_date: startDate,
         days_count: daysCount,
         reason: reason,
-        status: "pending",
-      },
+        status: "pending"
+      }
     ])
     .select("id")
     .single();
 
   if (error) {
     if (errorEl) errorEl.textContent = "حدث خطأ أثناء تسجيل الإجازة: " + error.message;
+    else alert("حدث خطأ أثناء تسجيل الإجازة: " + error.message);
     return;
   }
 
-  const { data: approved, error: approveError } = await supabaseClient
+  const { data: approved, error: approveError } = await db
     .from("leaves")
     .update({ status: "approved" })
     .eq("id", newLeave.id)
@@ -1241,16 +1712,19 @@ async function handleAddLeave(event) {
 
   if (approveError || !approved || approved.length === 0) {
     if (errorEl) errorEl.textContent = "الإجازة اتسجلت كطلب معلق ومتقبلتش، اقبلها من جدول الطلبات ومتسجلهاش تاني.";
+    else alert("الإجازة اتسجلت كطلب معلق ومتقبلتش، اقبلها من جدول الطلبات.");
     return;
   }
 
-  closeLeaveModal();
+  if (isModal) closeLeaveModal();
+  else event.target.reset();
+
   alert("تم تسجيل الإجازة بنجاح.");
   await loadAdminDashboard();
 }
 
 // ==========================================
-// مهام شخص 4 - الخطوة 2: تسجيل ساعات إذن / تأخير
+// تسجيل ساعات إذن / تأخير
 // ==========================================
 function populatePermissionEmployeesDropdown() {
   const select = document.getElementById("permissionEmployeeSelect");
@@ -1327,7 +1801,7 @@ async function handleAddPermissionHours(event) {
   const currentHours = Number(selectedEmp?.permission_hours ?? 0);
   const newTotalHours = currentHours + addedHours;
 
-  const { error } = await supabaseClient
+  const { error } = await db
     .from("employees")
     .update({ permission_hours: newTotalHours })
     .eq("id", employeeId);
@@ -1341,101 +1815,6 @@ async function handleAddPermissionHours(event) {
 
   closePermissionModal();
   alert("تم تحديث ساعات الإذن/التأخير بنجاح.");
-  await loadAdminDashboard();
-}
-
-// ==========================================
-// مهام شخص 4 - الخطوة 3: تعديل إعدادات الشركة
-// ==========================================
-let currentCompanySettingsId = 1;
-
-async function loadCompanySettings() {
-  const msgEl = document.getElementById("companySettingsMsg");
-  if (msgEl) msgEl.textContent = "";
-
-  const { data, error } = await supabaseClient
-    .from("company_settings")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
-
-  if (error) {
-    if (msgEl) {
-      msgEl.style.color = "#dc2626";
-      msgEl.textContent = "تعذر تحميل إعدادات الشركة: " + error.message;
-    }
-    return;
-  }
-
-  if (data) {
-    currentCompanySettingsId = data.id ?? 1;
-
-    const nameInput = document.getElementById("companyNameInput");
-    const daysInput = document.getElementById("defaultAnnualDaysInput");
-    const hoursInput = document.getElementById("maxPermissionHoursInput");
-    const bonusInput = document.getElementById("bonusAmountInput");
-    const hoursPerDayInput = document.getElementById("hoursPerLeaveDayInput");
-    const warningLimitInput = document.getElementById("warningLimitDaysInput");
-
-    if (nameInput && "company_name" in data) nameInput.value = data.company_name ?? "";
-    if (daysInput && "default_annual_days" in data) daysInput.value = data.default_annual_days ?? 21;
-    if (hoursInput && "max_permission_hours" in data) hoursInput.value = data.max_permission_hours ?? 0;
-    if (bonusInput && "bonus_amount" in data) bonusInput.value = data.bonus_amount ?? 1000;
-    if (hoursPerDayInput && "hours_per_leave_day" in data) hoursPerDayInput.value = data.hours_per_leave_day ?? 8;
-    if (warningLimitInput && "warning_limit_days" in data) warningLimitInput.value = data.warning_limit_days ?? 15;
-  }
-}
-
-async function handleSaveCompanySettings(event) {
-  event.preventDefault();
-
-  const msgEl = document.getElementById("companySettingsMsg");
-  if (msgEl) msgEl.textContent = "";
-
-  const companyName = document.getElementById("companyNameInput")?.value.trim();
-  const defaultAnnualDays = Number(document.getElementById("defaultAnnualDaysInput")?.value);
-  const maxPermissionHours = Number(document.getElementById("maxPermissionHoursInput")?.value);
-  const bonusAmount = Number(document.getElementById("bonusAmountInput")?.value);
-  const hoursPerLeaveDay = Number(document.getElementById("hoursPerLeaveDayInput")?.value);
-  const warningLimitDays = Number(document.getElementById("warningLimitDaysInput")?.value);
-
-  if (!companyName) {
-    if (msgEl) {
-      msgEl.style.color = "#dc2626";
-      msgEl.textContent = "يرجى إدخال اسم الشركة.";
-    }
-    return;
-  }
-
-  const payload = {
-    company_name: companyName,
-    default_annual_days: Number.isFinite(defaultAnnualDays) ? defaultAnnualDays : 21,
-    max_permission_hours: Number.isFinite(maxPermissionHours) ? maxPermissionHours : 0,
-    bonus_amount: Number.isFinite(bonusAmount) ? bonusAmount : 0,
-    hours_per_leave_day: Number.isFinite(hoursPerLeaveDay) ? hoursPerLeaveDay : 8,
-    warning_limit_days: Number.isFinite(warningLimitDays) ? warningLimitDays : 15
-  };
-
-  const targetId = currentCompanySettingsId ?? 1;
-  const { error } = await supabaseClient
-    .from("company_settings")
-    .upsert({ id: targetId, ...payload }, { onConflict: "id" });
-
-  if (error) {
-    if (msgEl) {
-      msgEl.style.color = "#dc2626";
-      msgEl.textContent = "حدث خطأ أثناء حفظ إعدادات الشركة: " + error.message;
-    }
-    return;
-  }
-
-  if (msgEl) {
-    msgEl.style.color = "#16a34a";
-    msgEl.textContent = "تم حفظ إعدادات الشركة بنجاح.";
-  }
-
-  alert("تم حفظ إعدادات الشركة بنجاح.");
-  await loadCompanySettings();
   await loadAdminDashboard();
 }
 
@@ -1461,6 +1840,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const exportBtn = document.getElementById("exportCsvBtn");
   if (exportBtn) exportBtn.addEventListener("click", exportEmployeesCSV);
 
+  const pageLeaveForm = document.getElementById("addLeaveForm");
+  if (pageLeaveForm) pageLeaveForm.addEventListener("submit", handleAddLeave);
+
+  const modalLeaveForm = document.getElementById("modalAddLeaveForm");
+  if (modalLeaveForm) modalLeaveForm.addEventListener("submit", handleAddLeave);
+
   const openLeaveBtn = document.getElementById("openLeaveModalBtn");
   if (openLeaveBtn) openLeaveBtn.addEventListener("click", () => openLeaveModal());
 
@@ -1472,9 +1857,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const leaveEmpSelect = document.getElementById("leaveEmployeeSelect");
   if (leaveEmpSelect) leaveEmpSelect.addEventListener("change", updateLeaveRemainingHint);
-
-  const leaveForm = document.getElementById("addLeaveForm");
-  if (leaveForm) leaveForm.addEventListener("submit", handleAddLeave);
 
   const openPermBtn = document.getElementById("openPermissionModalBtn");
   if (openPermBtn) openPermBtn.addEventListener("click", openPermissionModal);
@@ -1494,13 +1876,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const settingsForm = document.getElementById("companySettingsForm");
   if (settingsForm) settingsForm.addEventListener("submit", handleSaveCompanySettings);
 
-  // ربط فورم الرصيد الكلي وحد البونص
-  const totalForm = document.getElementById("setting_total_days")?.form;
-  if (totalForm && totalForm !== settingsForm) {
-    totalForm.addEventListener("submit", saveCompanySettings);
-  }
+  document.getElementById("addGradeRuleBtn")?.addEventListener("click", () => {
+    createGradeRuleRow("", "");
+  });
 
-  loadCompanySettings();
+  document.getElementById("saveEvaluationsBtn")?.addEventListener("click", saveAllVisibleEvaluations);
+  document.getElementById("clearAllMonthBonusesBtn")?.addEventListener("click", clearAllBonusesForSelectedMonth);
+
   loadAdminDashboard();
 });
 
@@ -1510,7 +1892,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetBalancesBtn.addEventListener("click", async () => {
       if (!confirm("هل أنت متأكد من إرجاع أرصدة الموظفين للوضع الافتراضي؟")) return;
 
-      const { error } = await supabaseClient
+      const { error } = await db
         .from("employees")
         .update({
           used_days: 0,
@@ -1525,11 +1907,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       alert("تم إرجاع أرصدة الموظفين للوضع الافتراضي بنجاح");
-      if (typeof loadAdminDashboard === "function") {
-        await loadAdminDashboard();
-      } else {
-        location.reload();
-      }
+      await loadAdminDashboard();
     });
   }
 
@@ -1538,7 +1916,7 @@ document.addEventListener("DOMContentLoaded", () => {
     deleteTestLeavesBtn.addEventListener("click", async () => {
       if (!confirm("هل أنت متأكد من حذف طلبات الإجازة التجريبية؟")) return;
 
-      const { error } = await supabaseClient
+      const { error } = await db
         .from("leaves")
         .delete()
         .eq("status", "test");
@@ -1550,11 +1928,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       alert("تم حذف طلبات الإجازة التجريبية بنجاح");
-      if (typeof loadAdminDashboard === "function") {
-        await loadAdminDashboard();
-      } else {
-        location.reload();
-      }
+      await loadAdminDashboard();
     });
   }
 });
@@ -1563,7 +1937,7 @@ async function loadEmployeesDirectory() {
   const container = document.getElementById("employees-directory");
   if (!container) return;
 
-  const { data: employees, error } = await supabaseClient
+  const { data: employees, error } = await db
     .from("employees")
     .select("id, full_name, email, role, employment_status, auth_id")
     .order("full_name", { ascending: true });
@@ -1694,7 +2068,7 @@ async function markEmployeeLeft(employeeId, fullName) {
   );
   if (!confirmed) return;
 
-  const { error } = await supabaseClient
+  const { error } = await db
     .from("employees")
     .update({
       employment_status: "left",
@@ -1717,7 +2091,7 @@ async function reactivateEmployee(employeeId, fullName) {
   );
   if (!confirmed) return;
 
-  const { error } = await supabaseClient
+  const { error } = await db
     .from("employees")
     .update({ employment_status: "active" })
     .eq("id", employeeId);
@@ -1743,7 +2117,7 @@ async function deleteEmployeePermanently(employeeId, fullName) {
   );
   if (!confirmed) return;
 
-  const { error } = await supabaseClient
+  const { error } = await db
     .from("employees")
     .delete()
     .eq("id", employeeId);
