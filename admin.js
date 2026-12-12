@@ -422,14 +422,8 @@ async function persistSingleEmployeeEvaluation(emp, monthNum, evalText, chosenMo
     computedBonus = 0;
   }
 
-  if (!monthlyEvaluationsMap[emp.id]) monthlyEvaluationsMap[emp.id] = {};
-  monthlyEvaluationsMap[emp.id][monthNum] = {
-    evaluation: cleanEval,
-    bonus_mode: mode,
-    auto_bonus_amount: computedBonus
-  };
-
-  await db
+  // الحفظ في الجدول الأساسي، ولازم نتأكد إنه نجح
+  const { error: evalErr } = await db
     .from("monthly_evaluations")
     .upsert(
       {
@@ -444,12 +438,29 @@ async function persistSingleEmployeeEvaluation(emp, monthNum, evalText, chosenMo
       { onConflict: "employee_id,year,month" }
     );
 
+  if (evalErr) {
+    console.error("monthly_evaluations upsert failed:", emp.full_name, evalErr);
+    return { ok: false, message: `${emp.full_name || emp.id}: ${evalErr.message}` };
+  }
+
+  // نحدّث الذاكرة بعد نجاح الحفظ بس
+  if (!monthlyEvaluationsMap[emp.id]) monthlyEvaluationsMap[emp.id] = {};
+  monthlyEvaluationsMap[emp.id][monthNum] = {
+    evaluation: cleanEval,
+    bonus_mode: mode,
+    auto_bonus_amount: computedBonus
+  };
+
   if (monthNum === new Date().getMonth() + 1) {
-    await db
+    const { error: empErr } = await db
       .from("employees")
       .update({ monthly_evaluation: cleanEval || null })
       .eq("id", emp.id);
-    emp.monthly_evaluation = cleanEval || null;
+    if (empErr) {
+      console.error("employees update failed:", empErr);
+    } else {
+      emp.monthly_evaluation = cleanEval || null;
+    }
   }
 
   if (mode === "grade_mapped") {
@@ -467,12 +478,16 @@ async function persistSingleEmployeeEvaluation(emp, monthNum, evalText, chosenMo
       await notifyEmployee(emp.id, `تم إضافة تقييمك الشهري لشهر ${monthName}`);
     }
   }
+
+  return { ok: true };
 }
 
 async function saveAllVisibleEvaluations() {
   const monthNum = selectedEvalMonth || (new Date().getMonth() + 1);
   const saveBtn = document.getElementById("saveEvaluationsBtn");
   if (saveBtn) saveBtn.disabled = true;
+
+  const failures = [];
 
   try {
     const rows = Array.from(document.querySelectorAll("#employeesTableBody tr"));
@@ -491,13 +506,24 @@ async function saveAllVisibleEvaluations() {
       const prevMode = modeSelect.dataset.lastMode ?? "grade_mapped";
       const changed = nextVal !== prevVal || nextMode !== prevMode;
 
-      await persistSingleEmployeeEvaluation(emp, monthNum, nextVal, nextMode, changed);
+      const result = await persistSingleEmployeeEvaluation(emp, monthNum, nextVal, nextMode, changed);
+      if (result && result.ok === false) failures.push(result.message);
     }
 
     await loadMonthlyBonuses();
     renderBonusList();
     renderEmployeesTable();
-    alert("تم حفظ التقييمات وإعدادات البونص بنجاح.");
+
+    if (failures.length) {
+      alert(
+        `تم الحفظ مع وجود ${failures.length} خطأ:\n\n` +
+        failures.slice(0, 5).join("\n") +
+        (failures.length > 5 ? "\n..." : "") +
+        "\n\nافتح Console (F12) لتفاصيل أكتر."
+      );
+    } else {
+      alert("تم حفظ التقييمات وإعدادات البونص بنجاح.");
+    }
   } finally {
     if (saveBtn) saveBtn.disabled = false;
   }

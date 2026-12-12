@@ -76,8 +76,17 @@
     const empById = new Map((empRes.data || []).map((e) => [String(e.id), e]));
     const rows = (evalRes.data || []).filter((r) => wanted.has(norm(r.evaluation)));
 
+    const allRows = evalRes.data || [];
+    console.info("[top-evaluations] year=" + year + " fetched=" + allRows.length + " matched=" + rows.length,
+      "values:", [...new Set(allRows.map((r) => String(r.evaluation)))]);
+
     if (rows.length === 0) {
-      setMessage("لا توجد تقييمات ممتازة مسجلة في هذه السنة");
+      if (allRows.length === 0) {
+        setMessage("لا توجد أي تقييمات محفوظة لسنة " + year + " في قاعدة البيانات. اضغط «حفظ» في بيانات الموظفين، ولو فضل فاضي تأكد من صلاحيات القراءة (RLS) على جدول monthly_evaluations.");
+      } else {
+        const seen = [...new Set(allRows.map((r) => String(r.evaluation || "").trim()).filter(Boolean))].join("، ");
+        setMessage("لا توجد تقييمات ممتازة مسجلة في هذه السنة (التقييمات الموجودة: " + (seen || "فارغة") + ")");
+      }
       return;
     }
 
@@ -105,7 +114,11 @@
 
   // بعد زرار «حفظ» التقييمات نحدّث الجدول تلقائيًا
   const saveBtn = document.getElementById("saveEvaluationsBtn");
-  if (saveBtn) saveBtn.addEventListener("click", () => setTimeout(loadTopEvaluations, 1500));
+  if (saveBtn) {
+    new MutationObserver(() => {
+      if (!saveBtn.disabled) loadTopEvaluations();
+    }).observe(saveBtn, { attributes: true, attributeFilter: ["disabled"] });
+  }
 
   document.addEventListener("DOMContentLoaded", loadTopEvaluations);
   if (document.readyState !== "loading") loadTopEvaluations();
