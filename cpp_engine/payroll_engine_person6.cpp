@@ -19,7 +19,7 @@ struct Employee {
 
 struct Settings {
     double bonusMinRemainingPct = 50.0; // الحد الأدنى لنسبة الأيام المتبقية لاستحقاق البونص (يحدده المدير %)
-    double warningLimitDays = 15.0;     // حد الإنذار بالأيام المستخدمة
+    double warningLimitDays = 70.0;     // حد الإنذار بالأيام المستخدمة
     double hoursPerLeaveDay = 8.0;      // عدد ساعات الإذن التي تعادل يوم إجازة
     double maxPermissionHours = 5.0;    // الحد الأقصى المسموح لساعات الإذن قبل احتساب زيادة
 };
