@@ -477,9 +477,7 @@ if (leaveRequestForm) {
         alert("تم إرسال طلب الإجازة بنجاح وهو في انتظار موافقة المدير.");
         leaveRequestForm.reset();
 
-        if (typeof loadLeavesHistory === "function") {
-            await loadLeavesHistory(currentEmployeeId);
-        }
+       window.location.reload();
     });
 }
 

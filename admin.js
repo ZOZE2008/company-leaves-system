@@ -599,7 +599,7 @@ function calculateEmployeeStats(emp) {
 
   const bonusEligible = effectiveRemainingDays >= 0 && remainingPct > bonusMinPct;
 
-  if (effectiveRemainingDays <= warningLimitDays && !bonusEligible) {
+  if (totalAnnualDays > 0 && effectiveUsedDays / totalAnnualDays * 100 >= warningLimitDays && !bonusEligible) {
     badges.push(`تجاوز حد التنبيه (المتبقي ${remainingPct}%)`);
   }
 
@@ -1599,7 +1599,7 @@ async function exportEmployeesExcel() {
       leaveDeductionDaysWithoutHours,
       leaveDeductionDaysAfterHours,
       Number(emp.permission_hours ?? 0),
-      stats.effectiveRemainingDays <= limit ? { value: 1, style: 2 } : "",
+    totalAnnualDays > 0 && stats.effectiveUsedDays / totalAnnualDays * 100 >= limit ? { value: 1, style: 2 } : "",
       ...evalAndBonusCells,
       ...(monthly[emp.id] || Array(12).fill(0)),
       ...monthlySalaries(emp, salaryHistory, year)
