@@ -134,7 +134,7 @@ int main() {
             deduction = (-remaining) * dailyRate;
             status = "Deduction (exceeded balance)";
             warningCount++;
-        } else if (effectiveUsed >= settings.warningLimitDays) {
+       } else if (emp.totalAnnualDays > 0 && effectiveUsed / emp.totalAnnualDays * 100 >= settings.warningLimitDays) {
             status = "Warning (high usage)";
             warningCount++;
         } else if (remainingPct > settings.bonusMinRemainingPct) {
