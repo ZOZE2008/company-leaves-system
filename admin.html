@@ -9,11 +9,11 @@
 <body>
 <main class="container" style="padding-top: 24px;">
   <!-- رأس الصفحة + أزرار التصدير وتسجيل الخروج -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div class="card page-header-card" style="margin-bottom: 24px;">
+    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 0;">
       <div>
         <h1 class="site-title">لوحة تحكم المدير</h1>
-        <p style="color: var(--text-secondary);">إدارة الموظفين، الأرصدة، التقييمات الشهرية، البونص، الرواتب، وتصدير CSV / Excel</p>
+        <p>إدارة الموظفين، الأرصدة، التقييمات الشهرية، البونص، الرواتب، وتصدير CSV / Excel</p>
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" id="exportExcelBtn" class="btn btn-approve">تصدير Excel</button>
@@ -169,6 +169,42 @@
         </thead>
         <tbody id="employeesTableBody">
           <!-- يتم ملء الصفوف تلقائياً من admin.js -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- جدول التقييمات الممتازة (A+ وما يعادلها) -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">🏆 سجل التقييمات الممتازة</h2>
+        <p style="color: var(--text-secondary);">كل موظف حصل على تقييم ممتاز في أي شهر يتسجل هنا تلقائيًا من التقييمات الشهرية.</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <label for="topEvalGrade" style="margin: 0; width: auto;">التقييم:</label>
+        <select id="topEvalGrade" style="width: auto;">
+          <option value="A+">A+ فقط</option>
+          <option value="A+,A" selected>A+ و A</option>
+        </select>
+        <label for="topEvalYear" style="margin: 0; width: auto;">السنة:</label>
+        <select id="topEvalYear" style="width: auto;"></select>
+        <button type="button" id="topEvalRefreshBtn" class="btn btn-sm">تحديث</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="employees-table">
+        <thead>
+          <tr>
+            <th>الموظف</th>
+            <th>الوظيفة</th>
+            <th>الشهر</th>
+            <th>التقييم</th>
+            <th>البونص التلقائي</th>
+          </tr>
+        </thead>
+        <tbody id="topEvaluationsBody">
+          <tr><td colspan="5">جاري التحميل...</td></tr>
         </tbody>
       </table>
     </div>
@@ -618,6 +654,7 @@
     });
 </script>
 <script src="leaves.js"></script>
+<script src="top-evaluations.js"></script>
 <script>
   (function () {
     const ACTIVE_STATUSES = new Set(["active", "نشط"]);

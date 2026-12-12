@@ -1,133 +1,678 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل الدخول</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تسجيل الدخول</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <style>
+    :root {
+      --bg-top: #04080f;
+      --bg-bottom: #071224;
+      --accent-main: #2563eb;
+      --accent-bright: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.32);
+      --beam-start: rgba(56, 189, 248, 0.3);
+      --beam-end: rgba(56, 189, 248, 0);
+      --card-surface: rgba(8, 15, 28, 0.93);
+      --card-line: rgba(56, 189, 248, 0.25);
+      --field-bg: rgba(15, 23, 42, 0.92);
+      --field-line: rgba(148, 163, 184, 0.35);
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body.lamp-green-mode {
+      --bg-top: #030d0c;
+      --bg-bottom: #061d1a;
+      --accent-main: #059669;
+      --accent-bright: #2dd4bf;
+      --accent-glow: rgba(45, 212, 191, 0.36);
+      --beam-start: rgba(45, 212, 191, 0.32);
+      --beam-end: rgba(45, 212, 191, 0);
+      --card-surface: rgba(6, 19, 18, 0.94);
+      --card-line: rgba(45, 212, 191, 0.3);
+      --field-bg: rgba(11, 31, 29, 0.92);
+      --field-line: rgba(94, 234, 212, 0.3);
+    }
+
+    body.lamp-error-mode {
+      --bg-top: #140507;
+      --bg-bottom: #26080c;
+      --accent-main: #dc2626;
+      --accent-bright: #f87171;
+      --accent-glow: rgba(248, 113, 113, 0.36);
+      --beam-start: rgba(248, 113, 113, 0.34);
+      --beam-end: rgba(248, 113, 113, 0);
+      --card-surface: rgba(24, 7, 10, 0.94);
+      --card-line: rgba(248, 113, 113, 0.36);
+      --field-bg: rgba(41, 13, 18, 0.92);
+      --field-line: rgba(248, 113, 113, 0.35);
+    }
+
+    body.login-page {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 24% 45%, var(--accent-glow), transparent 55%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+      color: var(--text-primary);
+      transition: background 0.45s ease;
+      overflow-x: hidden;
+    }
+
+    body.login-page::before,
+    body.login-page::after,
+    .auth-layout::before,
+    .auth-layout::after,
+    .auth-card-box::before,
+    .auth-card-box::after {
+      pointer-events: none !important;
+    }
+
+    .auth-layout {
+      position: relative;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 24px 18px 12px;
+      display: grid;
+      grid-template-columns: minmax(440px, 1.35fr) minmax(320px, 420px);
+      direction: ltr;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      z-index: 1;
+    }
+
+    @media (max-width: 960px) {
+      .auth-layout {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        padding: 14px 16px 28px;
+        gap: 16px;
+      }
+    }
+
+    .lamp-column {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      width: 100%;
+      height: calc(100vh - 36px);
+      min-height: 500px;
+      max-height: 760px;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    @media (max-width: 960px) {
+      .lamp-column {
+        align-items: center;
+        height: auto;
+        min-height: 360px;
+        max-height: none;
+      }
+    }
+
+    .lamp-svg-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      pointer-events: none;
+    }
+
+    @media (max-width: 960px) {
+      .lamp-svg-wrap {
+        justify-content: center;
+        min-height: 340px;
+        max-width: 390px;
+      }
+    }
+
+    #deskLampSvg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #lampBeamGroup {
+      pointer-events: none !important;
+    }
+
+    .lamp-motion-group {
+      transform-origin: 182px 352px;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .lamp-upper-motion {
+      transform-origin: 126px 220px;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .lamp-shade-motion {
+      transform-origin: 152px 74px;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .lamp-beam-motion {
+      transform-origin: 152px 90px;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      pointer-events: none;
+    }
+
+    .lamp-stroke-accent {
+      stroke: var(--accent-bright);
+      transition: stroke 0.35s ease;
+    }
+
+    .lamp-fill-accent {
+      fill: var(--accent-bright);
+      transition: fill 0.35s ease;
+    }
+
+    .lamp-beam-stop-1 {
+      stop-color: var(--beam-start);
+      transition: stop-color 0.35s ease;
+    }
+
+    .lamp-beam-stop-2 {
+      stop-color: var(--beam-end);
+      transition: stop-color 0.35s ease;
+    }
+
+    .cord-hitbox {
+      cursor: grab;
+      touch-action: none;
+      pointer-events: auto !important;
+    }
+
+    .cord-hitbox:active {
+      cursor: grabbing;
+    }
+
+    #cordLineSvg {
+      transition: y2 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #cordPullGroup {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .lamp-caption {
+      margin-top: 6px;
+      margin-left: 36px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 6px 14px;
+      border-radius: 999px;
+      text-align: center;
+      direction: rtl;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 960px) {
+      .lamp-caption {
+        margin-left: 0;
+      }
+    }
+
+    .auth-card-box {
+      position: relative;
+      z-index: 20;
+      direction: rtl;
+      width: 100%;
+      background: var(--card-surface);
+      border: 1px solid var(--card-line);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      transition: background 0.35s ease, border-color 0.35s ease;
+      pointer-events: auto !important;
+      user-select: text !important;
+    }
+
+    .auth-card-box * {
+      pointer-events: auto;
+    }
+
+    .auth-card-box .site-title {
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .auth-card-box #authSubtitle {
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .auth-card-box .form-label {
+      color: #e2e8f0;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .auth-card-box .form-input {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      background: var(--field-bg) !important;
+      color: var(--text-primary) !important;
+      border: 1px solid var(--field-line) !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      pointer-events: auto !important;
+      opacity: 1 !important;
+    }
+
+    .auth-card-box .form-input:focus {
+      outline: none;
+      border-color: var(--accent-bright) !important;
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .auth-card-box .btn-primary {
+      background: var(--accent-main);
+      border-color: var(--accent-bright);
+      color: #ffffff;
+      transition: background 0.3s ease, filter 0.15s ease;
+    }
+
+    .auth-card-box .btn-primary:hover {
+      filter: brightness(1.12);
+    }
+
+    .switch-mode-btn {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--accent-bright);
+      border: 1px solid var(--card-line);
+    }
+
+    .switch-mode-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+  </style>
 </head>
-<body>
-<main class="container" style="display: flex; justify-content: center; align-items: center; min-height: 80vh;">
-  <div class="card" style="width: 100%; max-width: 400px;">
-    <div class="section-header" style="text-align: center; margin-bottom: 24px;">
-      <h1 id="authTitle" class="site-title" style="font-size: 1.8rem;">تسجيل الدخول</h1>
-      <p id="authSubtitle" style="color: var(--text-secondary); margin-top: 8px;">أدخل بيانات حسابك للمتابعة</p>
+<body class="login-page">
+  <main class="auth-layout">
+    <section class="lamp-column" aria-label="أباجورة تفاعلية كبيرة ناحية اليسار">
+      <div class="lamp-svg-wrap">
+        <svg id="deskLampSvg" viewBox="0 0 360 390" preserveAspectRatio="xMinYMid meet" role="img" aria-label="مجسم أباجورة مكتبية كبيرة بحبل سحب">
+          <defs>
+            <linearGradient id="lampBeamGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop class="lamp-beam-stop-1" offset="0%" />
+              <stop class="lamp-beam-stop-2" offset="100%" />
+            </linearGradient>
+            <linearGradient id="armMetalGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#334155" />
+              <stop offset="50%" stop-color="#64748b" />
+              <stop offset="100%" stop-color="#1e293b" />
+            </linearGradient>
+            <linearGradient id="hoodBodyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#090d16" />
+            </linearGradient>
+          </defs>
+
+          <!-- شعاع إضاءة واسع وممتد -->
+          <g id="lampBeamGroup" class="lamp-beam-motion">
+            <polygon points="82,78 222,78 334,368 18,368" fill="url(#lampBeamGrad)" />
+          </g>
+
+          <!-- قاعدة الأباجورة العريضة ناحية اليسار -->
+          <ellipse cx="182" cy="356" rx="92" ry="13" fill="#0f172a" stroke="#334155" stroke-width="2.5" />
+          <ellipse class="lamp-stroke-accent" cx="182" cy="355" rx="38" ry="5" fill="none" stroke-width="2.4" />
+
+          <!-- المجسم المتحرك مع السحب -->
+          <g id="lampBodyGroup" class="lamp-motion-group">
+            <!-- الذراع السفلي -->
+            <line x1="182" y1="352" x2="126" y2="220" stroke="url(#armMetalGrad)" stroke-width="10.5" stroke-linecap="round" />
+
+            <!-- المفصل الوسطي -->
+            <circle cx="126" cy="220" r="14" fill="#0f172a" stroke="#475569" stroke-width="3.5" />
+            <path class="lamp-stroke-accent" d="M 114.5 214 A 14 14 0 0 1 137.5 214" fill="none" stroke-width="3" stroke-linecap="round" />
+
+            <!-- الذراع العلوي والغطاء الممتد للأعلى واليسار -->
+            <g id="lampUpperGroup" class="lamp-upper-motion">
+              <line x1="126" y1="220" x2="152" y2="74" stroke="url(#armMetalGrad)" stroke-width="9.5" stroke-linecap="round" />
+
+              <g id="lampShadeGroup" class="lamp-shade-motion">
+                <!-- حبل السحب -->
+                <g id="cordHitbox" class="cord-hitbox" role="button" tabindex="0" aria-label="اسحب الحبل أو اضغط للتبديل بين تسجيل الدخول وإنشاء حساب">
+                  <line id="cordLineSvg" x1="186" y1="78" x2="186" y2="178" stroke="#cbd5e1" stroke-width="2.6" />
+                  <g id="cordPullGroup">
+                    <circle cx="186" cy="183" r="30" fill="transparent" />
+                    <circle class="lamp-stroke-accent" cx="186" cy="183" r="9.5" fill="#0f172a" stroke-width="3" />
+                    <circle class="lamp-fill-accent" cx="186" cy="183" r="3.4" />
+                  </g>
+                </g>
+
+                <!-- اللمبة أسفل الغطاء -->
+                <ellipse class="lamp-fill-accent" cx="152" cy="78" rx="44" ry="8" opacity="0.95" />
+
+                <!-- غطاء الكشاف الكبير والعريض -->
+                <path d="M 68 78 C 68 22, 236 22, 236 78 Z" fill="url(#hoodBodyGrad)" stroke="#334155" stroke-width="2.5" />
+                <path class="lamp-stroke-accent" d="M 70 78 Q 152 88 234 78" fill="none" stroke-width="4" stroke-linecap="round" />
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div id="cordCaption" class="lamp-caption">اسحب الحبل للتحويل للأخضر وإنشاء حساب</div>
+    </section>
+
+    <div class="card auth-card-box">
+      <div class="section-header" style="display: block; text-align: center; margin-bottom: 24px;">
+        <div class="login-logo">🏢</div>
+        <h1 id="authTitle" class="site-title" style="font-size: 1.8rem;">تسجيل الدخول</h1>
+        <p id="authSubtitle">أدخل بيانات حسابك للمتابعة</p>
+      </div>
+
+      <form class="employee-form" id="loginForm">
+        <div class="form-group">
+          <label class="form-label" for="email">البريد الإلكتروني</label>
+          <input class="form-input" type="email" id="email" required autocomplete="username" placeholder="name@company.com" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">كلمة المرور</label>
+          <input class="form-input" type="password" id="password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+
+        <p id="loginError" style="color: #f87171; font-size: 0.9rem; margin-top: 10px; display: none;"></p>
+
+        <div class="form-actions" style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px;">
+          <button id="loginBtn" type="submit" class="btn btn-primary" style="width: 100%;">دخول</button>
+          <button id="toggleAuthModeBtn" type="button" class="btn switch-mode-btn">إنشاء حساب موظف جديد</button>
+        </div>
+      </form>
     </div>
+  </main>
 
-    <form class="employee-form" id="loginForm">
-      <div class="form-group">
-        <label class="form-label" for="email">البريد الإلكتروني</label>
-        <input class="form-input" type="email" id="email" required autocomplete="username" placeholder="name@company.com">
-      </div>
+  <script src="./login.js"></script>
+  <script>
+    (() => {
+      const form = document.getElementById("loginForm");
+      const emailInput = document.getElementById("email");
+      const passwordInput = document.getElementById("password");
+      const submitBtn = document.getElementById("loginBtn");
+      const toggleBtn = document.getElementById("toggleAuthModeBtn");
+      const titleEl = document.getElementById("authTitle");
+      const subtitleEl = document.getElementById("authSubtitle");
+      const msgEl = document.getElementById("loginError");
 
-      <div class="form-group">
-        <label class="form-label" for="password">كلمة المرور</label>
-        <input class="form-input" type="password" id="password" required autocomplete="current-password" placeholder="••••••••">
-      </div>
+      const cordHitbox = document.getElementById("cordHitbox");
+      const cordLineSvg = document.getElementById("cordLineSvg");
+      const cordPullGroup = document.getElementById("cordPullGroup");
+      const cordCaption = document.getElementById("cordCaption");
+      const lampBodyGroup = document.getElementById("lampBodyGroup");
+      const lampUpperGroup = document.getElementById("lampUpperGroup");
+      const lampShadeGroup = document.getElementById("lampShadeGroup");
+      const lampBeamGroup = document.getElementById("lampBeamGroup");
 
-      <p id="loginError" style="color: #dc2626; font-size: 0.9rem; margin-top: 10px; display: none;"></p>
+      const client = window.supabaseClient || (typeof supabaseClient !== "undefined" ? supabaseClient : null);
+      if (!form || !toggleBtn || !submitBtn || !client) return;
 
-      <div class="form-actions" style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px;">
-        <button id="loginBtn" type="submit" class="btn btn-primary" style="width: 100%;">دخول</button>
-        <button id="toggleAuthModeBtn" type="button" class="btn" style="width: 100%; background: transparent; border: 1px solid var(--border-color, #d1d5db);">إنشاء حساب موظف جديد</button>
-      </div>
-    </form>
-  </div>
-</main>
-<script src="./login.js"></script>
-<script>
-(() => {
-  const form = document.getElementById("loginForm");
-  const emailInput = document.getElementById("email");
-  const passwordInput = document.getElementById("password");
-  const submitBtn = document.getElementById("loginBtn");
-  const toggleBtn = document.getElementById("toggleAuthModeBtn");
-  const titleEl = document.getElementById("authTitle");
-  const subtitleEl = document.getElementById("authSubtitle");
-  const msgEl = document.getElementById("loginError");
-
-  const client = window.supabaseClient || (typeof supabaseClient !== "undefined" ? supabaseClient : null);
-if (!form || !toggleBtn || !submitBtn || !client) return;
-
-  let isSignUpMode = false;
-
-  function showMessage(text, isSuccess = false) {
-    if (!msgEl) return;
-    msgEl.textContent = text;
-    msgEl.style.color = isSuccess ? "#15803d" : "#dc2626";
-    msgEl.style.display = "block";
-  }
-
-  function updateModeUI() {
-    if (msgEl) {
-      msgEl.textContent = "";
-      msgEl.style.display = "none";
-    }
-    if (isSignUpMode) {
-      titleEl.textContent = "إنشاء حساب";
-      subtitleEl.textContent = "استخدم البريد الإلكتروني المسجل لك في الشركة";
-      passwordInput.setAttribute("autocomplete", "new-password");
-      submitBtn.textContent = "إنشاء الحساب";
-      toggleBtn.textContent = "العودة إلى تسجيل الدخول";
-    } else {
-      titleEl.textContent = "تسجيل الدخول";
-      subtitleEl.textContent = "أدخل بيانات حسابك للمتابعة";
-      passwordInput.setAttribute("autocomplete", "current-password");
-      submitBtn.textContent = "دخول";
-      toggleBtn.textContent = "إنشاء حساب موظف جديد";
-    }
-  }
-
-  toggleBtn.addEventListener("click", () => {
-    isSignUpMode = !isSignUpMode;
-    updateModeUI();
-  });
-
-  form.addEventListener("submit", async (event) => {
-    if (!isSignUpMode) return; // يترك تسجيل الدخول العادي لـ ./login.js
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    const email = (emailInput?.value || "").trim();
-    const password = passwordInput?.value || "";
-
-    if (!email || !password) {
-      showMessage("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
-      return;
-    }
-
-    submitBtn.disabled = true;
-    const originalText = submitBtn.textContent;
-    submitBtn.textContent = "جاري إنشاء الحساب...";
-    if (msgEl) msgEl.style.display = "none";
-
-    try {
-      const { data, error } = await client.auth.signUp({
-        email,
-        password
+      // ضمان أن حقلي البريد وكلمة المرور قابلان للكتابة دائماً
+      [emailInput, passwordInput].forEach((input) => {
+        if (!input) return;
+        input.readOnly = false;
+        input.disabled = false;
+        input.removeAttribute("readonly");
+        input.removeAttribute("disabled");
+        input.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+        });
+        input.addEventListener("mousedown", (e) => {
+          e.stopPropagation();
+        });
       });
 
-      if (error) {
-        showMessage(error.message || "تعذر إنشاء الحساب.");
-        return;
+      const hues = [217, 160, 182, 150];
+      let step = 0;
+      let isSignUpMode = false;
+      let isErrorLocked = false;
+      const BASE_CORD_Y2 = 178;
+
+      function applyModeColorClasses() {
+        document.body.classList.toggle("lamp-error-mode", isErrorLocked);
+        document.body.classList.toggle("lamp-green-mode", !isErrorLocked && isSignUpMode);
       }
 
-      if (data?.session) {
-        window.location.href = "employee.html";
-      } else {
-        showMessage("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.", true);
+      function activateRedErrorLock() {
+        isErrorLocked = true;
+        applyModeColorClasses();
       }
-    } catch (err) {
-      showMessage("حدث خطأ غير متوقع أثناء إنشاء الحساب.");
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = originalText;
-    }
-  }, true);
-})();
-</script>
+
+      function clearRedErrorLock() {
+        isErrorLocked = false;
+        applyModeColorClasses();
+      }
+
+      function showMessage(text, isSuccess = false) {
+        if (!msgEl) return;
+        msgEl.textContent = text;
+        if (isSuccess) {
+          msgEl.style.color = "#4ade80";
+          clearRedErrorLock();
+        } else {
+          msgEl.style.color = "#f87171";
+          activateRedErrorLock();
+        }
+        msgEl.style.display = "block";
+      }
+
+      function applyLampPull(distancePx) {
+        const pull = Math.max(0, Math.min(56, distancePx));
+        const t = pull / 56;
+
+        if (cordLineSvg) {
+          cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2 + pull));
+        }
+        if (cordPullGroup) {
+          cordPullGroup.style.transform = `translateY(${pull}px)`;
+        }
+        if (lampBodyGroup) {
+          lampBodyGroup.style.transform = `translateY(${(t * 5).toFixed(2)}px) rotate(${(-t * 3.2).toFixed(2)}deg)`;
+        }
+        if (lampUpperGroup) {
+          lampUpperGroup.style.transform = `rotate(${(t * 4.5).toFixed(2)}deg)`;
+        }
+        if (lampShadeGroup) {
+          lampShadeGroup.style.transform = `rotate(${(t * 6).toFixed(2)}deg)`;
+        }
+        if (lampBeamGroup) {
+          lampBeamGroup.style.transform = `rotate(${(t * 5).toFixed(2)}deg) scaleY(${(1 + t * 0.05).toFixed(3)})`;
+        }
+      }
+
+      function resetLampPull() {
+        if (cordLineSvg) {
+          cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2));
+        }
+        if (cordPullGroup) {
+          cordPullGroup.style.transform = "";
+        }
+        if (lampBodyGroup) lampBodyGroup.style.transform = "";
+        if (lampUpperGroup) lampUpperGroup.style.transform = "";
+        if (lampShadeGroup) lampShadeGroup.style.transform = "";
+        if (lampBeamGroup) lampBeamGroup.style.transform = "";
+      }
+
+      function pullCord(amount = 54) {
+        applyLampPull(amount);
+        setTimeout(resetLampPull, 220);
+      }
+
+      function syncAuthTexts({ clearError = true } = {}) {
+        if (clearError && msgEl) {
+          msgEl.textContent = "";
+          msgEl.style.display = "none";
+        }
+
+        if (isSignUpMode) {
+          document.title = "إنشاء حساب جديد";
+          titleEl.textContent = "إنشاء حساب";
+          subtitleEl.textContent = "استخدم البريد الإلكتروني المسجل لك في الشركة";
+          passwordInput.setAttribute("autocomplete", "new-password");
+          submitBtn.textContent = "إنشاء الحساب";
+          toggleBtn.textContent = "العودة إلى تسجيل الدخول";
+          if (cordCaption) cordCaption.textContent = "اسحب الحبل للتحويل للأزرق وتسجيل الدخول";
+        } else {
+          document.title = "تسجيل الدخول";
+          titleEl.textContent = "تسجيل الدخول";
+          subtitleEl.textContent = "أدخل بيانات حسابك للمتابعة";
+          passwordInput.setAttribute("autocomplete", "current-password");
+          submitBtn.textContent = "دخول";
+          toggleBtn.textContent = "إنشاء حساب موظف جديد";
+          if (cordCaption) cordCaption.textContent = "اسحب الحبل للتحويل للأخضر وإنشاء حساب";
+        }
+      }
+
+      function switchAuthState() {
+        clearRedErrorLock();
+        step = (step + 1) % hues.length;
+        isSignUpMode = !isSignUpMode;
+        applyModeColorClasses();
+        syncAuthTexts({ clearError: true });
+        pullCord(54);
+      }
+
+      toggleBtn.addEventListener("click", switchAuthState);
+
+      if (cordHitbox) {
+        let dragging = false;
+        let pulledEnough = false;
+        let startY = 0;
+
+        cordHitbox.addEventListener("pointerdown", (e) => {
+          dragging = true;
+          pulledEnough = false;
+          startY = e.clientY;
+          cordHitbox.setPointerCapture?.(e.pointerId);
+        });
+
+        cordHitbox.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const dy = Math.max(0, e.clientY - startY);
+          applyLampPull(dy);
+          if (dy >= 20) {
+            pulledEnough = true;
+          }
+        });
+
+        const releaseCord = () => {
+          if (!dragging) return;
+          dragging = false;
+          resetLampPull();
+          if (pulledEnough) {
+            clearRedErrorLock();
+            step = (step + 1) % hues.length;
+            isSignUpMode = !isSignUpMode;
+            applyModeColorClasses();
+            syncAuthTexts({ clearError: true });
+          }
+        };
+
+        cordHitbox.addEventListener("pointerup", releaseCord);
+        cordHitbox.addEventListener("pointercancel", releaseCord);
+
+        cordHitbox.addEventListener("click", () => {
+          if (pulledEnough) {
+            pulledEnough = false;
+            return;
+          }
+          switchAuthState();
+        });
+
+        cordHitbox.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            switchAuthState();
+          }
+        });
+      }
+
+      if (msgEl) {
+        const errorObserver = new MutationObserver(() => {
+          const text = (msgEl.textContent || "").trim();
+          const isVisible = msgEl.style.display !== "none" && text.length > 0;
+          if (!isVisible) return;
+          const color = (msgEl.style.color || "").toLowerCase();
+          const looksLikeSuccess =
+            color.includes("15803d") ||
+            color.includes("21, 128, 61") ||
+            color.includes("4ade80") ||
+            color.includes("74, 222, 128") ||
+            color.includes("16a34a");
+          if (!looksLikeSuccess) {
+            activateRedErrorLock();
+          }
+        });
+        errorObserver.observe(msgEl, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["style"]
+        });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        if (!isSignUpMode) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const email = (emailInput?.value || "").trim();
+        const password = passwordInput?.value || "";
+
+        if (!email || !password) {
+          showMessage("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = "جاري إنشاء الحساب...";
+        if (msgEl) msgEl.style.display = "none";
+
+        try {
+          const { data, error } = await client.auth.signUp({ email, password });
+          if (error) {
+            showMessage(error.message || "تعذر إنشاء الحساب.");
+            return;
+          }
+          if (data?.session) {
+            window.location.href = "employee.html";
+          } else {
+            showMessage("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.", true);
+          }
+        } catch (err) {
+          showMessage("حدث خطأ غير متوقع أثناء إنشاء الحساب.");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }, true);
+    })();
+  </script>
 </body>
 </html>

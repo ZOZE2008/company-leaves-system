@@ -51,6 +51,54 @@
             color: #0369a1;
             cursor: pointer;
         }
+
+        /* ===== تكبير الخط وتحسين الشكل ===== */
+        html { font-size: 18px; }
+        body { background: #f1f5f9; }
+        .emp-page { max-width: 1400px; padding-top: 32px; padding-bottom: 40px; }
+        .emp-page .card {
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        }
+        .emp-page .section-title { font-size: 1.5rem; margin-bottom: 20px; }
+        .emp-page .site-title { font-size: 2rem; }
+        .emp-header-card {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            border: 0 !important;
+        }
+        .emp-header-card .site-title,
+        .emp-header-card p { color: #fff !important; }
+        .info-grid { gap: 20px; }
+        .info-box {
+            padding: 22px 24px;
+            border-radius: 14px;
+            border-top: 4px solid #3b82f6;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+        .info-label { font-size: 1.05rem; margin-bottom: 10px; }
+        .info-value { font-size: 1.4rem; }
+        .emp-list li { padding: 16px 6px; font-size: 1.1rem; }
+        .emp-page table th,
+        .emp-page table td { font-size: 1.1rem; padding: 16px !important; }
+        .emp-page input, .emp-page button { font-size: 1.05rem; }
+
+        /* على الشاشات الكبيرة: القايمة ثابتة ظاهرة على اليمين والمحتوى جنبها */
+        @media (min-width: 1100px) {
+            body.has-admin-sidebar { padding-right: 290px; padding-top: 0; }
+            .sb-toggle, .sb-overlay, .sb-close { display: none !important; }
+            .sb-drawer {
+                transform: none !important;
+                visibility: visible !important;
+                width: 270px;
+                padding: 24px 14px;
+                border-left: 1px solid #e2e8f0;
+                box-shadow: none;
+            }
+            .sb-head { font-size: 1.3rem; padding-bottom: 20px; }
+            .sb-link { font-size: 1.1rem; padding: 14px; }
+        }
     </style>
 </head>
 
@@ -59,7 +107,7 @@
     <main class="container emp-page">
 
         <!-- رأس الصفحة -->
-        <div class="card">
+        <div class="card emp-header-card">
             <div class="section-header emp-header">
                 <div>
                     <h1 class="site-title">صفحة الموظف</h1>
@@ -127,6 +175,14 @@
             <ul id="leaves-history" class="emp-list">
                 <li>جاري تحميل سجل الإجازات...</li>
             </ul>
+        </section>
+
+        <!-- التقييمات الشهرية -->
+        <section id="evaluations-box" class="card">
+            <div class="section-header">
+                <h2 class="section-title">⭐ تقييماتي الشهرية</h2>
+            </div>
+            <div id="evaluations-table-wrap">جاري تحميل التقييمات...</div>
         </section>
 
         <!-- التنبيهات -->
@@ -273,5 +329,6 @@
   })();
 </script>
 <script src="notifications.js"></script>
+<script src="sidebar.js"></script>
 </body>
 </html>

@@ -208,7 +208,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         }
 
-        // 8. جلب التنبيهات
+        // 8. جلب التقييمات الشهرية
+        await loadEvaluations(emp.id);
+
+        // 9. جلب التنبيهات
         await loadNotifications(emp.id);
 
     } catch (error) {
@@ -274,7 +277,7 @@ function renderLeavesTable(container, leaves) {
     container.appendChild(wrapper);
 }
 
-// 9. تحميل التنبيهات
+// تحميل التنبيهات
 async function loadNotifications(employeeId) {
     const notifEl = document.getElementById("notifications-list");
 
@@ -475,4 +478,86 @@ if (leaveRequestForm) {
       await loadLeavesHistory(currentEmployeeId);
     }
   });
+}
+
+// ---------- التقييمات الشهرية (جدول لوحده) ----------
+const MONTH_NAMES = [
+    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+];
+
+async function loadEvaluations(employeeId) {
+    const wrap = document.getElementById("evaluations-table-wrap");
+    if (!wrap) return;
+
+    const { data: evaluations, error } = await sb
+        .from("monthly_evaluations")
+        .select("year, month, evaluation, bonus_mode, auto_bonus_amount")
+        .eq("employee_id", employeeId)
+        .order("year", { ascending: false })
+        .order("month", { ascending: false });
+
+    if (error) {
+        console.error("Evaluations error:", error);
+        wrap.textContent = "تعذر تحميل التقييمات";
+        return;
+    }
+
+    // البونص المنشور بس (نفس منطق باقي الصفحة)
+    const { data: bonuses } = await sb
+        .from("monthly_bonuses")
+        .select("year, month, amount")
+        .eq("employee_id", employeeId)
+        .eq("published", true);
+    const bonusMap = {};
+    (bonuses || []).forEach((b) => { bonusMap[b.year + "-" + b.month] = Number(b.amount) || 0; });
+
+    // نخفي الشهور اللي مفيهاش تقييم مكتوب
+    const rows = (evaluations || []).filter((e) => String(e.evaluation || "").trim() !== "");
+    wrap.replaceChildren();
+
+    if (rows.length === 0) {
+        wrap.textContent = "لا توجد تقييمات مسجلة حتى الآن";
+        return;
+    }
+
+    const table = document.createElement("table");
+    table.style.cssText = "width: 100%; border-collapse: collapse;";
+
+    const addRow = (cells, tag, background) => {
+        const tr = document.createElement("tr");
+        cells.forEach((text) => {
+            const cell = document.createElement(tag);
+            cell.textContent = text;
+            cell.style.cssText = "border: 1px solid #e2e8f0; padding: 10px; text-align: center;";
+            if (background) cell.style.background = background;
+            tr.appendChild(cell);
+        });
+        table.appendChild(tr);
+    };
+
+    addRow(["الشهر", "التقييم", "البونص المضاف"], "th", "#fef3c7");
+
+    rows.forEach((row) => {
+        const bonus = bonusMap[row.year + "-" + row.month];
+        const grade = String(row.evaluation).trim();
+        addRow([
+            (MONTH_NAMES[row.month - 1] || "شهر " + row.month) + " " + row.year,
+            grade,
+            bonus > 0 ? bonus.toFixed(2) + " جنيه" : "-"
+        ], "td");
+        // تلوين التقييم: A أخضر، B أزرق، C أصفر، غير كده أحمر/رمادي
+        const gradeCell = table.lastChild.children[1];
+        const letter = grade.charAt(0).toUpperCase();
+        const colors = { A: ["#dcfce7", "#166534"], B: ["#dbeafe", "#1e40af"], C: ["#fef3c7", "#92400e"], D: ["#fee2e2", "#991b1b"], F: ["#fee2e2", "#991b1b"] };
+        const [bg, fg] = colors[letter] || ["#f1f5f9", "#334155"];
+        gradeCell.textContent = "";
+        const badge = document.createElement("span");
+        badge.className = "grade-badge";
+        badge.textContent = grade;
+        badge.style.cssText = "background: " + bg + "; color: " + fg + ";";
+        gradeCell.appendChild(badge);
+    });
+
+    wrap.appendChild(table);
 }
