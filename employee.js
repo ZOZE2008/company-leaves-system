@@ -8,6 +8,7 @@ let usageWarning = ""; // تحذير حد الإجازات، بيظهر في ا�
 
 document.addEventListener("DOMContentLoaded", async () => {
     const balanceEl = document.getElementById("remaining-balance");
+    const effectiveBalanceEl = document.getElementById("effective-remaining-balance");
     const bonusEl = document.getElementById("bonus-status");
     const forecastEl = document.getElementById("year-end-forecast");
     const leavesEl = document.getElementById("leaves-history");
@@ -15,6 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const showError = (message) => {
         if (balanceEl) balanceEl.textContent = message;
+        if (effectiveBalanceEl) effectiveBalanceEl.textContent = message;
         if (leavesEl) leavesEl.textContent = message;
         if (notifEl) notifEl.textContent = message;
     };
@@ -31,44 +33,44 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (authError || !user) {
             showError("يرجى تسجيل الدخول أولاً");
-           window.location.replace("login.html");
+            window.location.replace("login.html");
             return;
         }
 
-      // 2. جلب بيانات الموظف
-      let { data: emp, error: empError } = await sb
-          .from("employees")
-          .select("*")
-          .eq("auth_id", user.id)
-          .maybeSingle();
+        // 2. جلب بيانات الموظف
+        let { data: emp, error: empError } = await sb
+            .from("employees")
+            .select("*")
+            .eq("auth_id", user.id)
+            .maybeSingle();
 
-      if (!emp && user.email) {
-          const { data: linkedEmp, error: linkError } = await sb
-              .from("employees")
-              .update({ auth_id: user.id })
-              .ilike("email", user.email)
-              .eq("employment_status", "active")
-              .select("*")
-              .maybeSingle();
+        if (!emp && user.email) {
+            const { data: linkedEmp, error: linkError } = await sb
+                .from("employees")
+                .update({ auth_id: user.id })
+                .ilike("email", user.email)
+                .eq("employment_status", "active")
+                .select("*")
+                .maybeSingle();
 
-          if (linkedEmp) {
-              emp = linkedEmp;
-              empError = null;
-          } else if (linkError) {
-              empError = linkError;
-          }
-      }
+            if (linkedEmp) {
+                emp = linkedEmp;
+                empError = null;
+            } else if (linkError) {
+                empError = linkError;
+            }
+        }
 
-      if (empError || !emp) {
-          console.error("Employee fetch error:", empError, "Auth user:", user.id, user.email);
-          showError("لم يتم العثور على بيانات الموظف");
-          return;
-      }
-      if ((emp.employment_status || "active") !== "active") {
-  await sb.auth.signOut();
-  window.location.replace("login.html");
-  return;
-}
+        if (empError || !emp) {
+            console.error("Employee fetch error:", empError, "Auth user:", user.id, user.email);
+            showError("لم يتم العثور على بيانات الموظف");
+            return;
+        }
+        if ((emp.employment_status || "active") !== "active") {
+            await sb.auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
         currentEmployeeId = emp.id;
 
         // 3. عرض بطاقة الموظف
@@ -98,40 +100,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         // 5. عرض رصيد الإجازات وساعات الأذونات
-        const remaining = Number(emp.remaining_days || 0);
         const usedDays = Number(emp.used_days || 0);
         const totalDays = Number(emp.total_annual_days || 0);
         const permissionHours = Number(emp.permission_hours || 0);
 
+        // الرصيد المتبقي قبل الأذونات (مباشر من الرصيد الكلي - المستهلك)
+        const remainingBeforePermissions = Number((totalDays - usedDays).toFixed(2));
+        const remainingBeforePct = totalDays > 0
+            ? Number(((remainingBeforePermissions / totalDays) * 100).toFixed(1))
+            : 0;
+
         if (balanceEl) {
-            balanceEl.textContent = remaining + " يوم";
+            balanceEl.textContent = `${remainingBeforePermissions} يوم (${remainingBeforePct}%)`;
         }
 
-        const permissionEl =
-            document.getElementById("permission-hours");
-
+        const permissionEl = document.getElementById("permission-hours");
         if (permissionEl) {
             permissionEl.textContent = permissionHours + " ساعة";
         }
 
-        // 6. حساب الراتب والبونص
+        // 6. حساب الراتب والبونص والرصيد بعد الأذونات بنفس منطق المدير
         if (settings) {
-            const hoursPerDay =
-                Number(settings.hours_per_leave_day) || 8;
+            const hoursPerDay = Number(settings.hours_per_leave_day) || 8;
+            const maxPermissionHours = Number(settings.max_permission_hours ?? 5);
+            const warningLimitPct = Number(settings.warning_limit_days ?? 70);
+            const bonusMinPct = Number(settings.bonus_min_remaining_days ?? 50);
 
-            const warningLimit =
-                Number(settings.warning_limit_days);
+            const excessHours = Math.max(0, permissionHours - maxPermissionHours);
+            const extraDays = excessHours / hoursPerDay;
+            const effectiveUsed = Number((usedDays + extraDays).toFixed(2));
+            const effectiveRemaining = Number((totalDays - effectiveUsed).toFixed(2));
+            const remainingPct = totalDays > 0
+                ? Number(((effectiveRemaining / totalDays) * 100).toFixed(1))
+                : 0;
+            const usedPct = totalDays > 0
+                ? Number(((effectiveUsed / totalDays) * 100).toFixed(1))
+                : (effectiveUsed > 0 ? 100 : 0);
 
-            const bonusMin =
-                Number(settings.bonus_min_remaining_days);
-
-            const extraDays = Math.floor(
-                permissionHours / hoursPerDay
-            );
-
-            const effectiveUsed = usedDays + extraDays;
-
-            const effectiveRemaining = totalDays - effectiveUsed;
+            if (effectiveBalanceEl) {
+                effectiveBalanceEl.textContent = `${effectiveRemaining} يوم (${remainingPct}%)`;
+            }
 
             const dailyRate = baseSalary / 30;
 
@@ -144,26 +152,25 @@ document.addEventListener("DOMContentLoaded", async () => {
                 .eq("month", today.getMonth() + 1)
                 .eq("published", true)
                 .maybeSingle();
-            const bonus = Number(monthBonus?.amount) || 0; // بونص الشهر الحالي المنشور
+            const bonus = Number(monthBonus?.amount) || 0;
             let deduction = 0;
             let status = "غير مؤهل للبونص حالياً";
 
-            const eligible = effectiveRemaining > bonusMin;
+            const eligible = effectiveRemaining >= 0 && remainingPct > bonusMinPct;
 
             if (effectiveRemaining < 0) {
                 deduction = Math.abs(effectiveRemaining) * dailyRate;
             }
 
             if (eligible) {
-                status = "مؤهل للبونص - الأيام المتبقية: " + effectiveRemaining;
+                status = `مؤهل للبونص - المتبقي: ${effectiveRemaining} يوم (${remainingPct}%)`;
             }
 
             if (effectiveRemaining < 0) {
                 usageWarning = "تنبيه: تجاوزت رصيد الإجازات، وسيتم خصم مالي";
-          } else if (!eligible && effectiveRemaining <= warningLimit) {
-                    usageWarning = "تنبيه: متبقي لك " + effectiveRemaining +
-                    " أيام إجازة (حد التنبيه: " + warningLimit + " أيام)"; 
-          }
+            } else if (!eligible && usedPct >= warningLimitPct) {
+                usageWarning = `تنبيه: وصلت نسبة استهلاكك إلى ${usedPct}% (حد التنبيه: ${warningLimitPct}%) - المتبقي: ${effectiveRemaining} يوم`;
+            }
 
             const netSalary = baseSalary + bonus - deduction;
 
@@ -174,19 +181,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             const netEl = document.getElementById("net-salary");
-
             if (netEl) {
-                netEl.textContent =
-                    netSalary.toFixed(2) + " جنيه";
+                netEl.textContent = netSalary.toFixed(2) + " جنيه";
             }
 
             if (forecastEl) {
                 forecastEl.textContent =
-                    "الأيام المستخدمة فعلياً: " +
-                    effectiveUsed +
-                    " - المتبقي بعد احتساب الأذونات: " +
-                    effectiveRemaining;
+                    `الأيام المستخدمة فعلياً: ${effectiveUsed} (${usedPct}%) - المتبقي بعد احتساب الأذونات: ${effectiveRemaining} يوم`;
             }
+        } else if (effectiveBalanceEl) {
+            effectiveBalanceEl.textContent = `${remainingBeforePermissions} يوم`;
         }
 
         // 7. جلب سجل الإجازات وترتيبه
@@ -351,7 +355,6 @@ async function loadNotifications(employeeId) {
 
     const limitAlerts = list.filter(isLimitAlert);
     const generalAlerts = list.filter(n => !isLimitAlert(n));
-    // لو مفيش تنبيه غير مقروء من القاعدة، اعرض تحذير الرصيد الحالي
     if (usageWarning && !hasUnread) {
         limitAlerts.unshift({ message: "⚠️ " + usageWarning });
     }
@@ -428,56 +431,56 @@ async function markAsRead(notifId, button, item) {
 }
 const leaveRequestForm = document.getElementById("leave-request-form");
 if (leaveRequestForm) {
-  leaveRequestForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
+    leaveRequestForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
 
-    const startVal = document.getElementById("leave-start")?.value;
-    const endVal = document.getElementById("leave-end")?.value;
+        const startVal = document.getElementById("leave-start")?.value;
+        const endVal = document.getElementById("leave-end")?.value;
 
-    if (!startVal || !endVal) {
-      alert("من فضلك اختر تاريخ البداية وتاريخ النهاية.");
-      return;
-    }
-
-    const startMs = new Date(startVal + "T00:00:00").getTime();
-    const endMs = new Date(endVal + "T00:00:00").getTime();
-
-    if (endMs < startMs) {
-      alert("تاريخ النهاية لازم يكون بعد أو يساوي تاريخ البداية.");
-      return;
-    }
-
-    const daysCount = Math.floor((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
-
-    if (!currentEmployeeId) {
-      alert("بيانات الموظف غير جاهزة، أعد تحميل الصفحة.");
-      return;
-    }
-
-    const { error } = await sb
-      .from("leaves")
-      .insert([
-        {
-          employee_id: currentEmployeeId,
-          start_date: startVal,
-          end_date: endVal,
-          days_count: daysCount,
-          status: "pending"
+        if (!startVal || !endVal) {
+            alert("من فضلك اختر تاريخ البداية وتاريخ النهاية.");
+            return;
         }
-      ]);
 
-    if (error) {
-      alert("حصل خطأ أثناء إرسال الطلب: " + error.message);
-      return;
-    }
+        const startMs = new Date(startVal + "T00:00:00").getTime();
+        const endMs = new Date(endVal + "T00:00:00").getTime();
 
-    alert("تم إرسال طلب الإجازة بنجاح وهو في انتظار موافقة المدير.");
-    leaveRequestForm.reset();
+        if (endMs < startMs) {
+            alert("تاريخ النهاية لازم يكون بعد أو يساوي تاريخ البداية.");
+            return;
+        }
 
-    if (typeof loadLeavesHistory === "function") {
-      await loadLeavesHistory(currentEmployeeId);
-    }
-  });
+        const daysCount = Math.floor((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
+
+        if (!currentEmployeeId) {
+            alert("بيانات الموظف غير جاهزة، أعد تحميل الصفحة.");
+            return;
+        }
+
+        const { error } = await sb
+            .from("leaves")
+            .insert([
+                {
+                    employee_id: currentEmployeeId,
+                    start_date: startVal,
+                    end_date: endVal,
+                    days_count: daysCount,
+                    status: "pending"
+                }
+            ]);
+
+        if (error) {
+            alert("حصل خطأ أثناء إرسال الطلب: " + error.message);
+            return;
+        }
+
+        alert("تم إرسال طلب الإجازة بنجاح وهو في انتظار موافقة المدير.");
+        leaveRequestForm.reset();
+
+        if (typeof loadLeavesHistory === "function") {
+            await loadLeavesHistory(currentEmployeeId);
+        }
+    });
 }
 
 // ---------- التقييمات الشهرية (جدول لوحده) ----------
@@ -503,7 +506,6 @@ async function loadEvaluations(employeeId) {
         return;
     }
 
-    // البونص المنشور بس (نفس منطق باقي الصفحة)
     const { data: bonuses } = await sb
         .from("monthly_bonuses")
         .select("year, month, amount")
@@ -512,7 +514,6 @@ async function loadEvaluations(employeeId) {
     const bonusMap = {};
     (bonuses || []).forEach((b) => { bonusMap[b.year + "-" + b.month] = Number(b.amount) || 0; });
 
-    // نخفي الشهور اللي مفيهاش تقييم مكتوب
     const rows = (evaluations || []).filter((e) => String(e.evaluation || "").trim() !== "");
     wrap.replaceChildren();
 
@@ -546,7 +547,6 @@ async function loadEvaluations(employeeId) {
             grade,
             bonus > 0 ? bonus.toFixed(2) + " جنيه" : "-"
         ], "td");
-        // تلوين التقييم: A أخضر، B أزرق، C أصفر، غير كده أحمر/رمادي
         const gradeCell = table.lastChild.children[1];
         const letter = grade.charAt(0).toUpperCase();
         const colors = { A: ["#dcfce7", "#166534"], B: ["#dbeafe", "#1e40af"], C: ["#fef3c7", "#92400e"], D: ["#fee2e2", "#991b1b"], F: ["#fee2e2", "#991b1b"] };
