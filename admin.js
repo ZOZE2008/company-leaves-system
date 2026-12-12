@@ -25,7 +25,7 @@ let companySettings = {
   company_name: "الشركة",
   default_annual_days: 21,
   bonus_min_remaining_days: 50,
-  warning_limit_days: 15,
+  warning_limit_days: 70,
   hours_per_leave_day: 8,
   max_permission_hours: 5,
   bonus_amount: 0,
@@ -278,7 +278,7 @@ function fillSettingsForm() {
   if (nameInput) nameInput.value = companySettings.company_name ?? "الشركة";
   if (daysInput) daysInput.value = defaultAnnual;
   if (bonusPctInput) bonusPctInput.value = numOr(companySettings.bonus_min_remaining_days, 50);
-  if (warningLimitInput) warningLimitInput.value = numOr(companySettings.warning_limit_days, 15);
+  if (warningLimitInput) warningLimitInput.value = numOr(companySettings.warning_limit_days, 70);
   if (hoursPerDayInput) hoursPerDayInput.value = numOr(companySettings.hours_per_leave_day, 8);
   if (hoursInput) hoursInput.value = numOr(companySettings.max_permission_hours, 5);
   if (bonusInput) bonusInput.value = numOr(companySettings.bonus_amount, 0);
@@ -577,7 +577,7 @@ function calculateEmployeeStats(emp) {
 
   const hoursPerLeaveDay = numOr(companySettings.hours_per_leave_day, 8) || 8;
   const maxPermissionHours = numOr(companySettings.max_permission_hours, 5);
-  const warningLimitDays = numOr(companySettings.warning_limit_days, 15);
+  const warningLimitDays = numOr(companySettings.warning_limit_days, 70);
   const bonusMinPct = numOr(companySettings.bonus_min_remaining_days, 50);
 
   const excessHours = Math.max(0, permissionHours - maxPermissionHours);
@@ -1421,7 +1421,7 @@ async function exportEmployeesCSV() {
     Number(emp.used_days ?? 0),
     Number(emp.permission_hours ?? 0),
     numOr(companySettings.bonus_min_remaining_days, 50),
-    numOr(companySettings.warning_limit_days, 15),
+    numOr(companySettings.warning_limit_days, 70),
     numOr(companySettings.hours_per_leave_day, 8),
     Number(emp.manual_bonus ?? 0),
     numOr(companySettings.max_permission_hours, 5),
@@ -1556,7 +1556,7 @@ async function exportEmployeesExcel() {
     ...MONTH_NAMES.map((m) => `مرتب ${m} ${year}`)
   ].map((value) => ({ value, style: 1 }));
 
-  const limit = numOr(companySettings.warning_limit_days, 15);
+  const limit = numOr(companySettings.warning_limit_days, 70);
 
   const rows = employeesList.map((emp) => {
     const stats = calculateEmployeeStats(emp);
