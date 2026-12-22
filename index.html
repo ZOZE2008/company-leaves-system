@@ -4,9 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="refresh" content="0; url=login.html">
-  <title>تسجيل الدخول</title>
+  <title>HRHUB.OUST</title>
 </head>
 <body>
-  <p><a href="login.html">اضغط هنا لتسجيل الدخول</a></p>
+  <p><a id="redirectLink" href="login.html">اضغط هنا لتسجيل الدخول</a></p>
+  <script>
+    const lang = localStorage.getItem("hrhub_lang") === "en" ? "en" : "ar";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+    const link = document.getElementById("redirectLink");
+    if (link && lang === "en") {
+      link.textContent = "Click here to sign in";
+    }
+  </script>
 </body>
 </html>
