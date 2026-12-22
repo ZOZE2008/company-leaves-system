@@ -2190,7 +2190,10 @@ async function markEmployeeLeft(employeeId, fullName) {
 
 async function reactivateEmployee(employeeId, fullName) {
   const confirmed = window.confirm(
-    `تأكيد إعادة تفعيل الموظف "${fullName || ""}" ونقله إلى الموظفين الحاليين؟`
+    tx(
+      `تأكيد إعادة تفعيل الموظف "${fullName || ""}" ونقله إلى الموظفين الحاليين؟`,
+      `Confirm reactivating employee "${fullName || ""}" and moving them to active employees?`
+    )
   );
   if (!confirmed) return;
 
@@ -2201,11 +2204,11 @@ async function reactivateEmployee(employeeId, fullName) {
 
   if (error) {
     console.error("Reactivate employee error:", error);
-    alert("تعذر إعادة تفعيل الموظف: " + error.message);
+    alert(tx("تعذر إعادة تفعيل الموظف: ", "Failed to reactivate employee: ") + error.message);
     return;
   }
 
-  alert("تم إعادة تفعيل الموظف بنجاح");
+  alert(tx("تم إعادة تفعيل الموظف بنجاح", "Employee reactivated successfully"));
   if (typeof loadAdminDashboard === "function") {
     await loadAdminDashboard();
   }
