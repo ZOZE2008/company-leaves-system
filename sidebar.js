@@ -7,25 +7,107 @@
   const SIDE = "right";
   const DRAWER_WIDTH = 280;
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function createIconSvg(type) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "18");
+    svg.setAttribute("height", "18");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+
+    const paths = {
+      users: [
+        ["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }],
+        ["circle", { cx: "9", cy: "7", r: "4" }],
+        ["path", { d: "M22 21v-2a4 4 0 0 0-3-3.87" }],
+        ["path", { d: "M16 3.13a4 4 0 0 1 0 7.75" }]
+      ],
+      trophy: [
+        ["path", { d: "M6 9H4.5a2.5 2.5 0 0 1 0-5H6" }],
+        ["path", { d: "M18 9h1.5a2.5 2.5 0 0 0 0-5H18" }],
+        ["path", { d: "M4 22h16" }],
+        ["path", { d: "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" }],
+        ["path", { d: "M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" }],
+        ["path", { d: "M18 2H6v7a6 6 0 0 0 12 0V2Z" }]
+      ],
+      plus: [
+        ["path", { d: "M12 5v14" }],
+        ["path", { d: "M5 12h14" }]
+      ],
+      edit: [
+        ["path", { d: "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" }],
+        ["path", { d: "m15 5 4 4" }]
+      ],
+      leaves: [
+        ["path", { d: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" }],
+        ["path", { d: "M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" }]
+      ],
+      bonus: [
+        ["circle", { cx: "12", cy: "12", r: "8" }],
+        ["path", { d: "M14.5 9.5h-3a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3h-3" }],
+        ["path", { d: "M12 7v2" }],
+        ["path", { d: "M12 15v2" }]
+      ],
+      bell: [
+        ["path", { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" }],
+        ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0" }]
+      ],
+      settings: [
+        ["circle", { cx: "12", cy: "12", r: "3" }],
+        ["path", { d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" }]
+      ],
+      directory: [
+        ["path", { d: "M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" }]
+      ],
+      profile: [
+        ["circle", { cx: "12", cy: "8", r: "4" }],
+        ["path", { d: "M20 21a8 8 0 0 0-16 0" }]
+      ],
+      summary: [
+        ["path", { d: "M3 3v18h18" }],
+        ["path", { d: "M18 17V9" }],
+        ["path", { d: "M13 17V5" }],
+        ["path", { d: "M8 17v-3" }]
+      ],
+      star: [
+        ["polygon", { points: "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" }]
+      ]
+    };
+
+    (paths[type] || paths.users).forEach(([tag, attrs]) => {
+      const el = document.createElementNS(SVG_NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.appendChild(el);
+    });
+
+    return svg;
+  }
+
   const ADMIN_SECTIONS = [
-    { id: "employees", icon: "👥", label: "بيانات الموظفين", anchors: ["#resetBalancesToDefaultBtn", "#employeesTableBody"] },
-    { id: "top-evals", icon: "🏆", label: "التقييمات الممتازة", anchors: ["#topEvaluationsBody"] },
-    { id: "add-employee", icon: "➕", label: "إضافة موظف جديد", anchors: ["#addEmployeeForm"] },
-    { id: "edit-employee", icon: "✏️", label: "تعديل بيانات موظف", anchors: ["#editEmployeeForm"] },
-    { id: "leaves", icon: "🏖️", label: "الإجازات والأذونات", anchors: ["#addLeaveForm", "#leavesTableBody", "#openPermissionModalBtn"] },
-    { id: "bonus", icon: "💰", label: "البونص", anchors: ["#bonusForm"] },
-    { id: "alerts", icon: "🔔", label: "التنبيهات", anchors: ["#alertForm", "#notificationLog"] },
-    { id: "settings", icon: "⚙️", label: "إعدادات الشركة", anchors: ["#totalDaysForm", "#companySettingsForm"] },
-    { id: "directory", icon: "🗂️", label: "الموظفون الحاليون والمغادرون", anchors: ["#employees-directory"] }
+    { id: "employees", icon: "users", tone: "green", label: "بيانات الموظفين", anchors: ["#resetBalancesToDefaultBtn", "#employeesTableBody"] },
+    { id: "top-evals", icon: "trophy", tone: "gold", label: "التقييمات الممتازة", anchors: ["#topEvaluationsBody"] },
+    { id: "add-employee", icon: "plus", tone: "green", label: "إضافة موظف جديد", anchors: ["#addEmployeeForm"] },
+    { id: "edit-employee", icon: "edit", tone: "gold", label: "تعديل بيانات موظف", anchors: ["#editEmployeeForm"] },
+    { id: "leaves", icon: "leaves", tone: "green", label: "الإجازات والأذونات", anchors: ["#addLeaveForm", "#leavesTableBody", "#openPermissionModalBtn"] },
+    { id: "bonus", icon: "bonus", tone: "gold", label: "البونص", anchors: ["#bonusForm"] },
+    { id: "alerts", icon: "bell", tone: "gold", label: "التنبيهات", anchors: ["#alertForm", "#notificationLog"] },
+    { id: "settings", icon: "settings", tone: "green", label: "إعدادات الشركة", anchors: ["#totalDaysForm", "#companySettingsForm"] },
+    { id: "directory", icon: "directory", tone: "green", label: "الموظفون الحاليون والمغادرون", anchors: ["#employees-directory"] }
   ];
 
   const EMPLOYEE_SECTIONS = [
-    { id: "profile", icon: "👤", label: "بطاقة الموظف", anchors: ["#employee-card"] },
-    { id: "summary", icon: "📊", label: "ملخص البيانات", anchors: ["#summary-box"] },
-    { id: "leave-request", icon: "📝", label: "طلب إجازة جديدة", anchors: ["#leave-request-box"] },
-    { id: "leaves", icon: "🏖️", label: "سجل الإجازات", anchors: ["#leaves-box"] },
-    { id: "evaluations", icon: "⭐", label: "تقييماتي الشهرية", anchors: ["#evaluations-box"] },
-    { id: "alerts", icon: "🔔", label: "التنبيهات", anchors: ["#notifications-box"] }
+    { id: "profile", icon: "profile", tone: "green", label: "بطاقة الموظف", anchors: ["#employee-card"] },
+    { id: "summary", icon: "summary", tone: "gold", label: "ملخص البيانات", anchors: ["#summary-box"] },
+    { id: "leave-request", icon: "edit", tone: "green", label: "طلب إجازة جديدة", anchors: ["#leave-request-box"] },
+    { id: "leaves", icon: "leaves", tone: "green", label: "سجل الإجازات", anchors: ["#leaves-box"] },
+    { id: "evaluations", icon: "star", tone: "gold", label: "تقييماتي الشهرية", anchors: ["#evaluations-box"] },
+    { id: "alerts", icon: "bell", tone: "gold", label: "التنبيهات", anchors: ["#notifications-box"] }
   ];
 
   const IS_EMPLOYEE_PAGE = Boolean(document.getElementById("employee-card"));
@@ -45,6 +127,12 @@
 
   const style = document.createElement("style");
   style.textContent = `
+    :root {
+      --sb-green: #15803d;
+      --sb-green-soft: #dcfce7;
+      --sb-gold: #ca8a04;
+      --sb-gold-soft: #fef9c3;
+    }
     .sb-toggle {
       position: fixed;
       top: 14px;
@@ -52,32 +140,33 @@
       z-index: 1200;
       width: 44px;
       height: 44px;
-      border: 1px solid var(--border, #e2e8f0);
+      border: 1px solid rgba(21, 128, 61, 0.28);
       border-radius: 10px;
       background: var(--bg-surface, #ffffff);
-      color: var(--accent, #1e40af);
+      color: var(--sb-green);
       font-size: 21px;
       line-height: 1;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 2px 8px rgba(21, 128, 61, 0.16);
       transition: ${SIDE} 0.25s ease, background 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
     }
     .sb-toggle:hover {
-      background: var(--accent-soft, #eff6ff);
+      background: var(--sb-green-soft);
+      color: var(--sb-green);
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+      box-shadow: 0 4px 12px rgba(202, 138, 4, 0.22);
     }
     .sb-toggle:active {
       transform: translateY(0);
     }
     .sb-toggle.is-open {
       ${SIDE}: min(${DRAWER_WIDTH + 14}px, calc(85vw + 10px));
-      background: var(--accent-soft, #eff6ff);
-      color: var(--accent, #1e40af);
-      border-color: rgba(30, 64, 175, 0.25);
+      background: var(--sb-gold-soft);
+      color: var(--sb-gold);
+      border-color: rgba(202, 138, 4, 0.45);
     }
     .sb-overlay {
       position: fixed;
@@ -97,6 +186,7 @@
       width: ${DRAWER_WIDTH}px;
       max-width: 85vw;
       background: var(--bg-surface, #fff);
+      border-${SIDE === "right" ? "left" : "right"}: 3px solid var(--sb-gold);
       z-index: 1060;
       overflow-y: auto;
       padding: 16px 12px;
@@ -114,22 +204,24 @@
       align-items: center;
       justify-content: space-between;
       padding: 4px 8px 14px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(202, 138, 4, 0.25);
       font-weight: 700;
-      color: var(--accent, #1e40af);
+      color: var(--sb-green);
     }
     .sb-close {
       border: none;
       background: transparent;
       font-size: 20px;
       cursor: pointer;
-      color: var(--text-secondary, #475569);
+      color: var(--sb-gold);
     }
     .sb-link {
       display: flex;
       align-items: center;
       gap: 10px;
       width: 100%;
-      padding: 12px;
+      padding: 11px 12px;
       margin-bottom: 4px;
       border: none;
       border-radius: 8px;
@@ -140,18 +232,33 @@
       font-weight: 600;
       text-align: start;
       cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
     }
     .sb-link:hover {
-      background: var(--bg-subtle, #f8fafc);
-      color: var(--text-primary, #0f172a);
+      background: var(--sb-green-soft);
+      color: var(--sb-green);
     }
     .sb-link.active {
-      background: var(--accent-soft, #eff6ff);
-      color: var(--accent, #1e40af);
+      background: var(--sb-gold-soft);
+      color: #854d0e;
+      box-shadow: inset -3px 0 0 var(--sb-gold);
     }
     .sb-icon {
-      width: 24px;
-      text-align: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sb-icon--green {
+      background: var(--sb-green-soft);
+      color: var(--sb-green);
+    }
+    .sb-icon--gold {
+      background: var(--sb-gold-soft);
+      color: var(--sb-gold);
     }
     body.has-admin-sidebar {
       padding-top: 56px;
@@ -162,7 +269,7 @@
       position: relative;
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-top: 4px solid #2563eb;
+      border-top: 4px solid var(--sb-green);
       border-radius: 14px;
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
       transition: box-shadow 0.2s ease, transform 0.2s ease;
@@ -195,7 +302,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      background: linear-gradient(90deg, var(--sb-green), var(--sb-gold));
     }
     .adm-stat-box:hover {
       transform: translateY(-2px);
@@ -250,8 +357,8 @@
     button.className = "sb-link";
 
     const icon = document.createElement("span");
-    icon.className = "sb-icon";
-    icon.textContent = section.icon;
+    icon.className = `sb-icon sb-icon--${section.tone === "gold" ? "gold" : "green"}`;
+    icon.appendChild(createIconSvg(section.icon));
 
     const label = document.createElement("span");
     label.textContent = section.label;
