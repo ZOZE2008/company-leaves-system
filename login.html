@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تسجيل الدخول</title>
+  <title>HRHUB.OUST</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
@@ -20,6 +20,8 @@
       --card-line: rgba(56, 189, 248, 0.25);
       --field-bg: rgba(15, 23, 42, 0.92);
       --field-line: rgba(148, 163, 184, 0.35);
+      --silver-accent: rgba(248, 250, 252, 0.35);
+      --silver-glow: rgba(226, 232, 240, 0.12);
       --text-primary: #f8fafc;
       --text-muted: #94a3b8;
     }
@@ -223,7 +225,6 @@
       padding: 6px 14px;
       border-radius: 999px;
       text-align: center;
-      direction: rtl;
       pointer-events: auto;
     }
 
@@ -236,7 +237,6 @@
     .auth-card-box {
       position: relative;
       z-index: 20;
-      direction: rtl;
       width: 100%;
       background: var(--card-surface);
       border: 1px solid var(--card-line);
@@ -251,6 +251,50 @@
 
     .auth-card-box * {
       pointer-events: auto;
+    }
+
+    .auth-top-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+    }
+
+    .header-lang-btn {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border: 1px solid var(--card-line);
+      cursor: pointer;
+    }
+
+    .header-lang-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .auth-brand-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .brand-logo-wrap {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--silver-accent);
+      background: var(--silver-glow);
+      box-shadow: 0 0 18px var(--silver-glow);
+      margin-bottom: 10px;
+    }
+
+    .brand-logo-img {
+      width: 152px;
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
     }
 
     .auth-card-box .site-title {
@@ -332,30 +376,23 @@
             </linearGradient>
           </defs>
 
-          <!-- شعاع إضاءة واسع وممتد -->
           <g id="lampBeamGroup" class="lamp-beam-motion">
             <polygon points="82,78 222,78 334,368 18,368" fill="url(#lampBeamGrad)" />
           </g>
 
-          <!-- قاعدة الأباجورة العريضة ناحية اليسار -->
           <ellipse cx="182" cy="356" rx="92" ry="13" fill="#0f172a" stroke="#334155" stroke-width="2.5" />
           <ellipse class="lamp-stroke-accent" cx="182" cy="355" rx="38" ry="5" fill="none" stroke-width="2.4" />
 
-          <!-- المجسم المتحرك مع السحب -->
           <g id="lampBodyGroup" class="lamp-motion-group">
-            <!-- الذراع السفلي -->
             <line x1="182" y1="352" x2="126" y2="220" stroke="url(#armMetalGrad)" stroke-width="10.5" stroke-linecap="round" />
 
-            <!-- المفصل الوسطي -->
             <circle cx="126" cy="220" r="14" fill="#0f172a" stroke="#475569" stroke-width="3.5" />
             <path class="lamp-stroke-accent" d="M 114.5 214 A 14 14 0 0 1 137.5 214" fill="none" stroke-width="3" stroke-linecap="round" />
 
-            <!-- الذراع العلوي والغطاء الممتد للأعلى واليسار -->
             <g id="lampUpperGroup" class="lamp-upper-motion">
               <line x1="126" y1="220" x2="152" y2="74" stroke="url(#armMetalGrad)" stroke-width="9.5" stroke-linecap="round" />
 
               <g id="lampShadeGroup" class="lamp-shade-motion">
-                <!-- حبل السحب -->
                 <g id="cordHitbox" class="cord-hitbox" role="button" tabindex="0" aria-label="اسحب الحبل أو اضغط للتبديل بين تسجيل الدخول وإنشاء حساب">
                   <line id="cordLineSvg" x1="186" y1="78" x2="186" y2="178" stroke="#cbd5e1" stroke-width="2.6" />
                   <g id="cordPullGroup">
@@ -365,10 +402,7 @@
                   </g>
                 </g>
 
-                <!-- اللمبة أسفل الغطاء -->
                 <ellipse class="lamp-fill-accent" cx="152" cy="78" rx="44" ry="8" opacity="0.95" />
-
-                <!-- غطاء الكشاف الكبير والعريض -->
                 <path d="M 68 78 C 68 22, 236 22, 236 78 Z" fill="url(#hoodBodyGrad)" stroke="#334155" stroke-width="2.5" />
                 <path class="lamp-stroke-accent" d="M 70 78 Q 152 88 234 78" fill="none" stroke-width="4" stroke-linecap="round" />
               </g>
@@ -380,20 +414,26 @@
     </section>
 
     <div class="card auth-card-box">
-      <div class="section-header" style="display: block; text-align: center; margin-bottom: 24px;">
-        <div class="login-logo">🏢</div>
+      <div class="auth-top-bar">
+        <button id="langToggleBtn" type="button" class="header-lang-btn">EN</button>
+      </div>
+
+      <div class="auth-brand-header">
+        <div class="brand-logo-wrap">
+          <img src="university-logo.png" alt="لوجو الجامعة" class="brand-logo-img" />
+        </div>
         <h1 id="authTitle" class="site-title" style="font-size: 1.8rem;">تسجيل الدخول</h1>
         <p id="authSubtitle">أدخل بيانات حسابك للمتابعة</p>
       </div>
 
       <form class="employee-form" id="loginForm">
         <div class="form-group">
-          <label class="form-label" for="email">البريد الإلكتروني</label>
+          <label id="emailLabel" class="form-label" for="email">البريد الإلكتروني</label>
           <input class="form-input" type="email" id="email" required autocomplete="username" placeholder="name@company.com" />
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="password">كلمة المرور</label>
+          <label id="passwordLabel" class="form-label" for="password">كلمة المرور</label>
           <input class="form-input" type="password" id="password" required autocomplete="current-password" placeholder="••••••••" />
         </div>
 
@@ -413,8 +453,11 @@
       const form = document.getElementById("loginForm");
       const emailInput = document.getElementById("email");
       const passwordInput = document.getElementById("password");
+      const emailLabel = document.getElementById("emailLabel");
+      const passwordLabel = document.getElementById("passwordLabel");
       const submitBtn = document.getElementById("loginBtn");
       const toggleBtn = document.getElementById("toggleAuthModeBtn");
+      const langBtn = document.getElementById("langToggleBtn");
       const titleEl = document.getElementById("authTitle");
       const subtitleEl = document.getElementById("authSubtitle");
       const msgEl = document.getElementById("loginError");
@@ -431,23 +474,66 @@
       const client = window.supabaseClient || (typeof supabaseClient !== "undefined" ? supabaseClient : null);
       if (!form || !toggleBtn || !submitBtn || !client) return;
 
-      // ضمان أن حقلي البريد وكلمة المرور قابلان للكتابة دائماً
       [emailInput, passwordInput].forEach((input) => {
         if (!input) return;
         input.readOnly = false;
         input.disabled = false;
         input.removeAttribute("readonly");
         input.removeAttribute("disabled");
-        input.addEventListener("pointerdown", (e) => {
-          e.stopPropagation();
-        });
-        input.addEventListener("mousedown", (e) => {
-          e.stopPropagation();
-        });
+        input.addEventListener("pointerdown", (e) => e.stopPropagation());
+        input.addEventListener("mousedown", (e) => e.stopPropagation());
       });
+
+      const i18n = {
+        ar: {
+          dir: "rtl",
+          langBtn: "EN",
+          title: "HRHUB.OUST",
+          loginTitle: "تسجيل الدخول",
+          loginSub: "أدخل بيانات حسابك للمتابعة",
+          signupTitle: "إنشاء حساب",
+          signupSub: "استخدم البريد الإلكتروني المسجل لك في الشركة",
+          email: "البريد الإلكتروني",
+          password: "كلمة المرور",
+          loginBtn: "دخول",
+          signupBtn: "إنشاء الحساب",
+          switchToSignup: "إنشاء حساب موظف جديد",
+          switchToLogin: "العودة إلى تسجيل الدخول",
+          pullToSignup: "اسحب الحبل للتحويل للأخضر وإنشاء حساب",
+          pullToLogin: "اسحب الحبل للتحويل للأزرق وتسجيل الدخول",
+          missing: "يرجى إدخال البريد الإلكتروني وكلمة المرور.",
+          creating: "جاري إنشاء الحساب...",
+          failed: "تعذر إنشاء الحساب.",
+          verified: "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.",
+          unexpected: "حدث خطأ غير متوقع أثناء إنشاء الحساب."
+        },
+        en: {
+          dir: "ltr",
+          langBtn: "AR",
+          title: "HRHUB.OUST",
+          loginTitle: "Sign In",
+          loginSub: "Enter your account credentials to continue",
+          signupTitle: "Create Account",
+          signupSub: "Use the email registered for you in the company",
+          email: "Email Address",
+          password: "Password",
+          loginBtn: "Sign In",
+          signupBtn: "Create Account",
+          switchToSignup: "Create new employee account",
+          switchToLogin: "Back to Sign In",
+          pullToSignup: "Pull the cord to switch to green & sign up",
+          pullToLogin: "Pull the cord to switch to blue & sign in",
+          missing: "Please enter both email and password.",
+          creating: "Creating account...",
+          failed: "Unable to create account.",
+          verified: "Account created. Check your email to verify before signing in.",
+          unexpected: "An unexpected error occurred while creating the account."
+        }
+      };
 
       const hues = [217, 160, 182, 150];
       let step = 0;
+      let lang = localStorage.getItem("hrhub_lang") === "en" ? "en" : "ar";
       let isSignUpMode = false;
       let isErrorLocked = false;
       const BASE_CORD_Y2 = 178;
@@ -484,33 +570,17 @@
         const pull = Math.max(0, Math.min(56, distancePx));
         const t = pull / 56;
 
-        if (cordLineSvg) {
-          cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2 + pull));
-        }
-        if (cordPullGroup) {
-          cordPullGroup.style.transform = `translateY(${pull}px)`;
-        }
-        if (lampBodyGroup) {
-          lampBodyGroup.style.transform = `translateY(${(t * 5).toFixed(2)}px) rotate(${(-t * 3.2).toFixed(2)}deg)`;
-        }
-        if (lampUpperGroup) {
-          lampUpperGroup.style.transform = `rotate(${(t * 4.5).toFixed(2)}deg)`;
-        }
-        if (lampShadeGroup) {
-          lampShadeGroup.style.transform = `rotate(${(t * 6).toFixed(2)}deg)`;
-        }
-        if (lampBeamGroup) {
-          lampBeamGroup.style.transform = `rotate(${(t * 5).toFixed(2)}deg) scaleY(${(1 + t * 0.05).toFixed(3)})`;
-        }
+        if (cordLineSvg) cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2 + pull));
+        if (cordPullGroup) cordPullGroup.style.transform = `translateY(${pull}px)`;
+        if (lampBodyGroup) lampBodyGroup.style.transform = `translateY(${(t * 5).toFixed(2)}px) rotate(${(-t * 3.2).toFixed(2)}deg)`;
+        if (lampUpperGroup) lampUpperGroup.style.transform = `rotate(${(t * 4.5).toFixed(2)}deg)`;
+        if (lampShadeGroup) lampShadeGroup.style.transform = `rotate(${(t * 6).toFixed(2)}deg)`;
+        if (lampBeamGroup) lampBeamGroup.style.transform = `rotate(${(t * 5).toFixed(2)}deg) scaleY(${(1 + t * 0.05).toFixed(3)})`;
       }
 
       function resetLampPull() {
-        if (cordLineSvg) {
-          cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2));
-        }
-        if (cordPullGroup) {
-          cordPullGroup.style.transform = "";
-        }
+        if (cordLineSvg) cordLineSvg.setAttribute("y2", String(BASE_CORD_Y2));
+        if (cordPullGroup) cordPullGroup.style.transform = "";
         if (lampBodyGroup) lampBodyGroup.style.transform = "";
         if (lampUpperGroup) lampUpperGroup.style.transform = "";
         if (lampShadeGroup) lampShadeGroup.style.transform = "";
@@ -523,28 +593,36 @@
       }
 
       function syncAuthTexts({ clearError = true } = {}) {
+        const t = i18n[lang];
+        document.documentElement.lang = lang;
+        document.documentElement.dir = t.dir;
+        document.title = t.title;
+        if (langBtn) langBtn.textContent = t.langBtn;
+        if (emailLabel) emailLabel.textContent = t.email;
+        if (passwordLabel) passwordLabel.textContent = t.password;
+
         if (clearError && msgEl) {
           msgEl.textContent = "";
           msgEl.style.display = "none";
         }
 
         if (isSignUpMode) {
-          document.title = "إنشاء حساب جديد";
-          titleEl.textContent = "إنشاء حساب";
-          subtitleEl.textContent = "استخدم البريد الإلكتروني المسجل لك في الشركة";
+          titleEl.textContent = t.signupTitle;
+          subtitleEl.textContent = t.signupSub;
           passwordInput.setAttribute("autocomplete", "new-password");
-          submitBtn.textContent = "إنشاء الحساب";
-          toggleBtn.textContent = "العودة إلى تسجيل الدخول";
-          if (cordCaption) cordCaption.textContent = "اسحب الحبل للتحويل للأزرق وتسجيل الدخول";
+          submitBtn.textContent = t.signupBtn;
+          toggleBtn.textContent = t.switchToLogin;
+          if (cordCaption) cordCaption.textContent = t.pullToLogin;
         } else {
-          document.title = "تسجيل الدخول";
-          titleEl.textContent = "تسجيل الدخول";
-          subtitleEl.textContent = "أدخل بيانات حسابك للمتابعة";
+          titleEl.textContent = t.loginTitle;
+          subtitleEl.textContent = t.loginSub;
           passwordInput.setAttribute("autocomplete", "current-password");
-          submitBtn.textContent = "دخول";
-          toggleBtn.textContent = "إنشاء حساب موظف جديد";
-          if (cordCaption) cordCaption.textContent = "اسحب الحبل للتحويل للأخضر وإنشاء حساب";
+          submitBtn.textContent = t.loginBtn;
+          toggleBtn.textContent = t.switchToSignup;
+          if (cordCaption) cordCaption.textContent = t.pullToSignup;
         }
+
+        window.dispatchEvent(new CustomEvent("hrhub:langchange", { detail: { lang } }));
       }
 
       function switchAuthState() {
@@ -555,6 +633,12 @@
         syncAuthTexts({ clearError: true });
         pullCord(54);
       }
+
+      langBtn?.addEventListener("click", () => {
+        lang = lang === "ar" ? "en" : "ar";
+        localStorage.setItem("hrhub_lang", lang);
+        syncAuthTexts({ clearError: false });
+      });
 
       toggleBtn.addEventListener("click", switchAuthState);
 
@@ -574,9 +658,7 @@
           if (!dragging) return;
           const dy = Math.max(0, e.clientY - startY);
           applyLampPull(dy);
-          if (dy >= 20) {
-            pulledEnough = true;
-          }
+          if (dy >= 20) pulledEnough = true;
         });
 
         const releaseCord = () => {
@@ -623,9 +705,7 @@
             color.includes("4ade80") ||
             color.includes("74, 222, 128") ||
             color.includes("16a34a");
-          if (!looksLikeSuccess) {
-            activateRedErrorLock();
-          }
+          if (!looksLikeSuccess) activateRedErrorLock();
         });
         errorObserver.observe(msgEl, {
           childList: true,
@@ -641,37 +721,40 @@
         event.preventDefault();
         event.stopImmediatePropagation();
 
+        const t = i18n[lang];
         const email = (emailInput?.value || "").trim();
         const password = passwordInput?.value || "";
 
         if (!email || !password) {
-          showMessage("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
+          showMessage(t.missing);
           return;
         }
 
         submitBtn.disabled = true;
         const originalText = submitBtn.textContent;
-        submitBtn.textContent = "جاري إنشاء الحساب...";
+        submitBtn.textContent = t.creating;
         if (msgEl) msgEl.style.display = "none";
 
         try {
           const { data, error } = await client.auth.signUp({ email, password });
           if (error) {
-            showMessage(error.message || "تعذر إنشاء الحساب.");
+            showMessage(error.message || t.failed);
             return;
           }
           if (data?.session) {
             window.location.href = "employee.html";
           } else {
-            showMessage("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.", true);
+            showMessage(t.verified, true);
           }
-        } catch (err) {
-          showMessage("حدث خطأ غير متوقع أثناء إنشاء الحساب.");
+        } catch {
+          showMessage(t.unexpected);
         } finally {
           submitBtn.disabled = false;
           submitBtn.textContent = originalText;
         }
       }, true);
+
+      syncAuthTexts({ clearError: true });
     })();
   </script>
 </body>

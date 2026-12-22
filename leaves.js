@@ -1,5 +1,5 @@
 // =====================================================
-// leaves.js - طلبات الإجازة وتسجيل الخروج (صفحة المدير)
+// leaves.js - طلبات الإجازة وتسجيل الخروج (HRHUB.OUST)
 // لازم يتحمّل بعد supabase.js و admin.js
 // =====================================================
 (function () {
@@ -8,7 +8,56 @@
   const select = document.getElementById("leave_employee");
   const logoutBtn = document.getElementById("logoutBtn");
 
+  const i18n = {
+    ar: {
+      selectEmployee: "اختر الموظف",
+      loadError: "تعذر تحميل الطلبات",
+      emptyPending: "لا توجد طلبات معلقة",
+      defaultLeave: "إجازة",
+      daysPrefix: "أيام - من",
+      pendingBadge: "قيد الانتظار",
+      approve: "قبول",
+      reject: "رفض",
+      actionError: "تعذر تنفيذ العملية: ",
+      alreadyHandled: "لم يتم التعديل: الطلب اتنفذ قبل كده أو ليس لديك صلاحية",
+      approvedMsg: "تم قبول الطلب",
+      rejectedMsg: "تم رفض الطلب",
+      invalidForm: "يرجى إدخال كل البيانات بشكل صحيح",
+      exceedsBalance: "عدد الأيام أكبر من الرصيد المتبقي للموظف",
+      addError: "تعذر تسجيل الإجازة: ",
+      savedPending: "الإجازة اتسجلت كطلب معلق، اقبلها من الجدول ومتسجلهاش تاني",
+      savedApproved: "تم تسجيل الإجازة وخصمها",
+      logoutError: "تعذر تسجيل الخروج: "
+    },
+    en: {
+      selectEmployee: "Select employee",
+      loadError: "Failed to load requests",
+      emptyPending: "No pending requests",
+      defaultLeave: "Leave",
+      daysPrefix: "days - from",
+      pendingBadge: "Pending",
+      approve: "Approve",
+      reject: "Reject",
+      actionError: "Action failed: ",
+      alreadyHandled: "Not updated: already processed or unauthorized",
+      approvedMsg: "Request approved",
+      rejectedMsg: "Request rejected",
+      invalidForm: "Please enter all fields correctly",
+      exceedsBalance: "Requested days exceed remaining balance",
+      addError: "Failed to record leave: ",
+      savedPending: "Saved as pending; approve from table without re-submitting",
+      savedApproved: "Leave recorded and deducted",
+      logoutError: "Logout failed: "
+    }
+  };
+
+  function t(key) {
+    const lang = localStorage.getItem("hrhub_lang") === "en" ? "en" : "ar";
+    return (i18n[lang] && i18n[lang][key]) || i18n.ar[key] || key;
+  }
+
   function showMessageRow(text) {
+    if (!tbody) return;
     tbody.replaceChildren();
     const tr = document.createElement("tr");
     const td = document.createElement("td");
@@ -19,6 +68,7 @@
   }
 
   async function loadEmployeeOptions() {
+    if (!select) return;
     const { data, error } = await db
       .from("employees")
       .select("id, full_name")
@@ -29,11 +79,12 @@
       return;
     }
 
-    select.replaceChildren(new Option("اختر الموظف", ""));
+    select.replaceChildren(new Option(t("selectEmployee"), ""));
     (data || []).forEach((emp) => select.add(new Option(emp.full_name, emp.id)));
   }
 
   async function loadPendingLeaves() {
+    if (!tbody) return;
     const { data, error } = await db
       .from("leaves")
       .select("id, reason, start_date, days_count, employees(full_name)")
@@ -42,12 +93,12 @@
 
     if (error) {
       console.error("Leaves error:", error);
-      showMessageRow("تعذر تحميل الطلبات");
+      showMessageRow(t("loadError"));
       return;
     }
 
     if (!data || data.length === 0) {
-      showMessageRow("لا توجد طلبات معلقة");
+      showMessageRow(t("emptyPending"));
       return;
     }
 
@@ -58,8 +109,8 @@
 
       [
         leave.employees?.full_name || "-",
-        leave.reason || "إجازة",
-        `${leave.days_count} أيام - من ${leave.start_date || "-"}`
+        leave.reason || t("defaultLeave"),
+        `${leave.days_count} ${t("daysPrefix")} ${leave.start_date || "-"}`
       ].forEach((text) => {
         const td = document.createElement("td");
         td.textContent = text;
@@ -69,15 +120,15 @@
       const statusTd = document.createElement("td");
       const badge = document.createElement("span");
       badge.className = "status-badge status-yellow";
-      badge.textContent = "قيد الانتظار";
+      badge.textContent = t("pendingBadge");
       statusTd.appendChild(badge);
       tr.appendChild(statusTd);
 
       const actions = document.createElement("td");
       actions.className = "actions-cell";
       [
-        ["قبول", "approved", "btn-approve"],
-        ["رفض", "rejected", "btn-reject"]
+        [t("approve"), "approved", "btn-approve"],
+        [t("reject"), "rejected", "btn-reject"]
       ].forEach(([label, status, cssClass]) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -105,34 +156,38 @@
       .select("id");
 
     if (error) {
-      alert("تعذر تنفيذ العملية: " + error.message);
+      alert(t("actionError") + error.message);
     } else if (!data || data.length === 0) {
-      alert("لم يتم التعديل: الطلب اتنفذ قبل كده أو ليس لديك صلاحية");
+      alert(t("alreadyHandled"));
     } else {
-      alert(status === "approved" ? "تم قبول الطلب" : "تم رفض الطلب");
+      alert(status === "approved" ? t("approvedMsg") : t("rejectedMsg"));
     }
 
     await loadPendingLeaves();
-    await loadAdminDashboard();
+    if (typeof loadAdminDashboard === "function") {
+      await loadAdminDashboard();
+    }
   }
 
   async function addLeave(event) {
     event.preventDefault();
 
-    const employee_id = select.value;
-    const reason = document.getElementById("leave_reason").value.trim();
-    const start_date = document.getElementById("leave_start").value;
-    const days_count = Number(document.getElementById("leave_days").value);
+    const employee_id = select ? select.value : "";
+    const reason = document.getElementById("leave_reason")?.value.trim() || "";
+    const start_date = document.getElementById("leave_start")?.value || "";
+    const days_count = Number(document.getElementById("leave_days")?.value);
 
     if (!employee_id || !reason || !start_date || !Number.isInteger(days_count) || days_count <= 0) {
-      alert("يرجى إدخال كل البيانات بشكل صحيح");
+      alert(t("invalidForm"));
       return;
     }
 
+    if (typeof employeesList !== "undefined" && Array.isArray(employeesList)) {
       const emp = employeesList.find((e) => String(e.id) === String(employee_id));
-    if (emp && days_count > Number(emp.remaining_days ?? 0)) {
-      alert("عدد الأيام أكبر من الرصيد المتبقي للموظف");
-      return;
+      if (emp && days_count > Number(emp.remaining_days ?? 0)) {
+        alert(t("exceedsBalance"));
+        return;
+      }
     }
 
     const { data: newLeave, error } = await db
@@ -142,7 +197,7 @@
       .single();
 
     if (error) {
-      alert("تعذر تسجيل الإجازة: " + error.message);
+      alert(t("addError") + error.message);
       return;
     }
 
@@ -153,28 +208,30 @@
       .select("id");
 
     if (approveError || !approved || approved.length === 0) {
-      alert("الإجازة اتسجلت كطلب معلق، اقبلها من الجدول ومتسجلهاش تاني");
+      alert(t("savedPending"));
     } else {
-      alert("تم تسجيل الإجازة وخصمها");
+      alert(t("savedApproved"));
     }
 
     form.reset();
     await loadPendingLeaves();
-    await loadAdminDashboard();
+    if (typeof loadAdminDashboard === "function") {
+      await loadAdminDashboard();
+    }
   }
 
   async function logout() {
     const { error } = await supabaseClient.auth.signOut();
     if (error) {
-      alert("تعذر تسجيل الخروج: " + error.message);
+      alert(t("logoutError") + error.message);
       return;
     }
     window.location.href = "login.html";
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    logoutBtn.addEventListener("click", logout);
-    form.addEventListener("submit", addLeave);
+    if (logoutBtn) logoutBtn.addEventListener("click", logout);
+    if (form) form.addEventListener("submit", addLeave);
 
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) return; // admin.js بيحوّل لصفحة الدخول

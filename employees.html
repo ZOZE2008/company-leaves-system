@@ -3,89 +3,210 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إدارة الموظفين</title>
+  <title>HRHUB.OUST</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-title" data-i18n="brandTitle">HRHUB.OUST</span>
+        <span class="brand-subtitle" data-i18n="brandSubtitle">إدارة الموظفين</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="lang-toggle" class="btn btn-secondary" aria-label="تبديل اللغة">
+          EN
+        </button>
+      </div>
+    </div>
+  </header>
+
   <div class="container">
-    <h1>قائمة الموظفين</h1>
+    <h1 data-i18n="pageHeading">قائمة الموظفين</h1>
 
     <!-- فورم إضافة موظف -->
     <section class="form-section">
-      <h2>إضافة موظف</h2>
+      <h2 data-i18n="addEmployeeTitle">إضافة موظف</h2>
       <form id="employee-form">
         <div class="form-group">
-          <label for="emp-name">الاسم</label>
-          <input type="text" id="emp-name" class="form-input" placeholder="أدخل اسم الموظف" required />
+          <label for="emp-name" data-i18n="labelName">الاسم</label>
+          <input type="text" id="emp-name" class="form-input" data-i18n-placeholder="placeholderName" placeholder="أدخل اسم الموظف" required />
         </div>
 
         <div class="form-group">
-          <label for="emp-role">المسمى الوظيفي</label>
-          <input type="text" id="emp-role" class="form-input" placeholder="أدخل المسمى الوظيفي" required />
+          <label for="emp-role" data-i18n="labelRole">المسمى الوظيفي</label>
+          <input type="text" id="emp-role" class="form-input" data-i18n-placeholder="placeholderRole" placeholder="أدخل المسمى الوظيفي" required />
         </div>
 
         <div class="form-group">
-          <label for="emp-dept">القسم</label>
+          <label for="emp-dept" data-i18n="labelDept">القسم</label>
           <select id="emp-dept" class="form-select" required>
-            <option value="">اختر القسم</option>
-            <option value="الموارد البشرية">الموارد البشرية</option>
-            <option value="تطوير البرمجيات">تطوير البرمجيات</option>
-            <option value="المبيعات">المبيعات</option>
+            <option value="" data-i18n="selectDept">اختر القسم</option>
+            <option value="الموارد البشرية" data-i18n="deptHR">الموارد البشرية</option>
+            <option value="تطوير البرمجيات" data-i18n="deptDev">تطوير البرمجيات</option>
+            <option value="المبيعات" data-i18n="deptSales">المبيعات</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label for="emp-status">الحالة</label>
+          <label for="emp-status" data-i18n="labelStatus">الحالة</label>
           <select id="emp-status" class="form-select" required>
-            <option value="active">نشط (أخضر)</option>
-            <option value="pending">قيد المراجعة (أصفر)</option>
-            <option value="inactive">غير نشط (أحمر)</option>
+            <option value="active" data-i18n="statusActiveOpt">نشط (أخضر)</option>
+            <option value="pending" data-i18n="statusPendingOpt">قيد المراجعة (أصفر)</option>
+            <option value="inactive" data-i18n="statusInactiveOpt">غير نشط (أحمر)</option>
           </select>
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">إضافة</button>
-          <button type="reset" class="btn btn-secondary">مسح</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btnAdd">إضافة</button>
+          <button type="reset" class="btn btn-secondary" data-i18n="btnReset">مسح</button>
         </div>
       </form>
     </section>
 
     <!-- الجدول الرئيسي للموظفين -->
     <section class="table-section">
-      <h2>بيانات الموظفين</h2>
+      <h2 data-i18n="tableTitle">بيانات الموظفين</h2>
       <div class="table-responsive">
         <table class="employees-table">
           <thead>
             <tr>
-              <th>الاسم</th>
-              <th>المسمى الوظيفي</th>
-              <th>القسم</th>
-              <th>الحالة</th>
+              <th data-i18n="colName">الاسم</th>
+              <th data-i18n="colRole">المسمى الوظيفي</th>
+              <th data-i18n="colDept">القسم</th>
+              <th data-i18n="colStatus">الحالة</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>أحمد محمود</td>
-              <td>مطور واجهات أمامية</td>
-              <td>تطوير البرمجيات</td>
-              <td><span class="badge badge-success">نشط</span></td>
+              <td data-i18n="roleFrontend">مطور واجهات أمامية</td>
+              <td data-i18n="deptDev">تطوير البرمجيات</td>
+              <td><span class="badge badge-success" data-i18n="badgeActive">نشط</span></td>
             </tr>
             <tr>
               <td>سارة علي</td>
-              <td>أخصائية موارد بشرية</td>
-              <td>الموارد البشرية</td>
-              <td><span class="badge badge-warning">قيد المراجعة</span></td>
+              <td data-i18n="roleHR">أخصائية موارد بشرية</td>
+              <td data-i18n="deptHR">الموارد البشرية</td>
+              <td><span class="badge badge-warning" data-i18n="badgePending">قيد المراجعة</span></td>
             </tr>
             <tr>
               <td>كريم حسن</td>
-              <td>مسؤول مبيعات</td>
-              <td>المبيعات</td>
-              <td><span class="badge badge-danger">غير نشط</span></td>
+              <td data-i18n="roleSales">مسؤول مبيعات</td>
+              <td data-i18n="deptSales">المبيعات</td>
+              <td><span class="badge badge-danger" data-i18n="badgeInactive">غير نشط</span></td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
   </div>
+
+  <script>
+    (function () {
+      const translations = {
+        ar: {
+          htmlLang: "ar",
+          htmlDir: "rtl",
+          toggleLabel: "EN",
+          brandTitle: "HRHUB.OUST",
+          brandSubtitle: "إدارة الموظفين",
+          pageHeading: "قائمة الموظفين",
+          addEmployeeTitle: "إضافة موظف",
+          labelName: "الاسم",
+          placeholderName: "أدخل اسم الموظف",
+          labelRole: "المسمى الوظيفي",
+          placeholderRole: "أدخل المسمى الوظيفي",
+          labelDept: "القسم",
+          selectDept: "اختر القسم",
+          deptHR: "الموارد البشرية",
+          deptDev: "تطوير البرمجيات",
+          deptSales: "المبيعات",
+          labelStatus: "الحالة",
+          statusActiveOpt: "نشط (أخضر)",
+          statusPendingOpt: "قيد المراجعة (أصفر)",
+          statusInactiveOpt: "غير نشط (أحمر)",
+          btnAdd: "إضافة",
+          btnReset: "مسح",
+          tableTitle: "بيانات الموظفين",
+          colName: "الاسم",
+          colRole: "المسمى الوظيفي",
+          colDept: "القسم",
+          colStatus: "الحالة",
+          roleFrontend: "مطور واجهات أمامية",
+          roleHR: "أخصائية موارد بشرية",
+          roleSales: "مسؤول مبيعات",
+          badgeActive: "نشط",
+          badgePending: "قيد المراجعة",
+          badgeInactive: "غير نشط"
+        },
+        en: {
+          htmlLang: "en",
+          htmlDir: "ltr",
+          toggleLabel: "AR",
+          brandTitle: "HRHUB.OUST",
+          brandSubtitle: "Employees Management",
+          pageHeading: "Employees List",
+          addEmployeeTitle: "Add Employee",
+          labelName: "Name",
+          placeholderName: "Enter employee name",
+          labelRole: "Job Title",
+          placeholderRole: "Enter job title",
+          labelDept: "Department",
+          selectDept: "Select department",
+          deptHR: "Human Resources",
+          deptDev: "Software Development",
+          deptSales: "Sales",
+          labelStatus: "Status",
+          statusActiveOpt: "Active (Green)",
+          statusPendingOpt: "Pending (Yellow)",
+          statusInactiveOpt: "Inactive (Red)",
+          btnAdd: "Add",
+          btnReset: "Clear",
+          tableTitle: "Employees Data",
+          colName: "Name",
+          colRole: "Job Title",
+          colDept: "Department",
+          colStatus: "Status",
+          roleFrontend: "Frontend Developer",
+          roleHR: "HR Specialist",
+          roleSales: "Sales Representative",
+          badgeActive: "Active",
+          badgePending: "Pending",
+          badgeInactive: "Inactive"
+        }
+      };
+
+      const btn = document.getElementById("lang-toggle");
+      let currentLang = localStorage.getItem("hrhub_lang") || "ar";
+
+      function applyLang(lang) {
+        const dict = translations[lang] || translations.ar;
+        document.documentElement.lang = dict.htmlLang;
+        document.documentElement.dir = dict.htmlDir;
+        document.title = "HRHUB.OUST";
+        btn.textContent = dict.toggleLabel;
+
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key] !== undefined) el.textContent = dict[key];
+        });
+
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+          const key = el.getAttribute("data-i18n-placeholder");
+          if (dict[key] !== undefined) el.placeholder = dict[key];
+        });
+
+        localStorage.setItem("hrhub_lang", lang);
+        currentLang = lang;
+      }
+
+      btn.addEventListener("click", () => {
+        applyLang(currentLang === "ar" ? "en" : "ar");
+      });
+
+      applyLang(currentLang);
+    })();
+  </script>
 </body>
 </html>
