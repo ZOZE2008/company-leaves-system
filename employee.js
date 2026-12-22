@@ -563,8 +563,10 @@ async function loadEvaluations(employeeId) {
         gradeCell.appendChild(badge);
     });
 
-    wrap.appendChild(table);
- function setLanguage(lang) {
+      wrap.appendChild(table);
+}
+
+function setLanguage(lang) {
   const isEn = lang === "en";
   document.documentElement.lang = isEn ? "en" : "ar";
   document.documentElement.dir = isEn ? "ltr" : "rtl";
