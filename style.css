@@ -26,7 +26,6 @@ body {
   font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
   background-color: var(--bg-body);
   color: var(--text-primary);
-  direction: rtl;
   line-height: 1.6;
   min-height: 100vh;
 }
