@@ -2165,61 +2165,12 @@ async function loadEmployeesDirectory() {
   appendSectionGroup("الموظفون المغادرون", leftEmployees, false);
 }
 
-async function markEmployeeLeft(employeeId, fullName) {
-  const confirmed = window.confirm(
-    `تأكيد تسجيل مغادرة الموظف "${fullName || ""}"؟ ستبقى سجلاته وفصل حساب الدخول.`
-  );
-  if (!confirmed) return;
-
-  const { error } = await db
-    .from("employees")
-    .update({
-      employment_status: "left",
-      auth_id: null
-    })
-    .eq("id", employeeId);
-
-  if (error) {
-    console.error("Mark employee left error:", error);
-    alert("تعذر تسجيل مغادرة الموظف");
-    return;
-  }
-
-  await loadEmployeesDirectory();
-}
-
-async function reactivateEmployee(employeeId, fullName) {
-  const confirmed = window.confirm(
-    tx(
-      `تأكيد إعادة تفعيل الموظف "${fullName || ""}" ونقله إلى الموظفين الحاليين؟`,
-      `Confirm reactivating employee "${fullName || ""}" and moving them to active employees?`
-    )
-  );
-  if (!confirmed) return;
-
-  const { error } = await db
-    .from("employees")
-    .update({ employment_status: "active" })
-    .eq("id", employeeId);
-
-  if (error) {
-    console.error("Reactivate employee error:", error);
-    alert(tx("تعذر إعادة تفعيل الموظف: ", "Failed to reactivate employee: ") + error.message);
-    return;
-  }
-
-  alert(tx("تم إعادة تفعيل الموظف بنجاح", "Employee reactivated successfully"));
-  if (typeof loadAdminDashboard === "function") {
-    await loadAdminDashboard();
-  }
-  if (typeof loadEmployeesDirectory === "function") {
-    await loadEmployeesDirectory();
-  }
-}
-
 async function deleteEmployeePermanently(employeeId, fullName) {
   const confirmed = window.confirm(
-    `تحذير: سيتم حذف الموظف "${fullName || ""}" نهائياً من جدول الموظفين. هل أنت متأكد؟`
+    tx(
+      `تحذير: سيتم حذف الموظف "${fullName || ""}" نهائياً من جدول الموظفين. هل أنت متأكد؟`,
+      `Warning: "${fullName || ""}" will be permanently deleted from the employees table. Are you sure?`
+    )
   );
   if (!confirmed) return;
 
@@ -2230,13 +2181,29 @@ async function deleteEmployeePermanently(employeeId, fullName) {
 
   if (error) {
     console.error("Delete employee error:", error);
-    alert("تعذر حذف الموظف نهائياً");
+    alert(
+      tx(
+        "تعذر حذف الموظف نهائياً",
+        "Failed to permanently delete employee"
+      )
+    );
     return;
   }
 
-  await loadEmployeesDirectory();
+  alert(
+    tx(
+      "تم حذف الموظف نهائياً",
+      "Employee permanently deleted"
+    )
+  );
+
+  if (typeof loadEmployeesDirectory === "function") {
+    await loadEmployeesDirectory();
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadEmployeesDirectory();
+  if (typeof loadEmployeesDirectory === "function") {
+    loadEmployeesDirectory();
+  }
 });
