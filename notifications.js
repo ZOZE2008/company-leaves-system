@@ -1,5 +1,5 @@
 // =====================================================
-// notifications.js - إشعارات على الجهاز طول ما الموقع مفتوح
+// notifications.js - إشعارات على الجهاز طول ما الموقع مفتوح (HRHUB.OUST)
 // بيتحمّل بعد supabase.js في صفحة المدير وصفحة الموظف
 // =====================================================
 (function () {
@@ -9,6 +9,48 @@
 
   if (!("Notification" in window) || typeof supabaseClient === "undefined") return;
 
+  const i18n = {
+    ar: {
+      enableBtn: "🔔 تفعيل الإشعارات",
+      enabledTitle: "تم تفعيل الإشعارات",
+      blockedAlert: "الإشعارات مقفولة. افتحها من علامة القفل جنب عنوان الموقع.",
+      unsupportedWarn: "المتصفح ده مش بيدعم الإشعارات بالطريقة دي:",
+      saveWarn: "تعذر حفظ الإشعارات المعروضة:",
+      checkWarn: "تعذر فحص الإشعارات:",
+      newLeaveTitle: "طلب إجازة جديد",
+      defaultEmployee: "موظف",
+      dayUnit: "يوم",
+      fromPrefix: "من",
+      alertTitle: "تنبيه",
+      approvedTitle: "تم قبول إجازتك",
+      rejectedTitle: "تم رفض إجازتك"
+    },
+    en: {
+      enableBtn: "🔔 Enable Notifications",
+      enabledTitle: "Notifications Enabled",
+      blockedAlert: "Notifications are blocked. Enable them from the lock icon next to the URL.",
+      unsupportedWarn: "This browser does not support notifications in this way:",
+      saveWarn: "Failed to save shown notifications:",
+      checkWarn: "Failed to check notifications:",
+      newLeaveTitle: "New Leave Request",
+      defaultEmployee: "Employee",
+      dayUnit: "days",
+      fromPrefix: "from",
+      alertTitle: "Alert",
+      approvedTitle: "Leave Approved",
+      rejectedTitle: "Leave Rejected"
+    }
+  };
+
+  function currentLang() {
+    return localStorage.getItem("hrhub_lang") === "en" ? "en" : "ar";
+  }
+
+  function t(key) {
+    const lang = currentLang();
+    return (i18n[lang] && i18n[lang][key]) || i18n.ar[key] || key;
+  }
+
   // ---------- زرار التفعيل (المتصفح لازم المستخدم هو اللي يطلب) ----------
   function addEnableButton() {
     if (Notification.permission === "granted") return;
@@ -16,17 +58,17 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn-approve";
-    button.textContent = "🔔 تفعيل الإشعارات";
+    button.textContent = t("enableBtn");
     button.style.cssText = "position: fixed; bottom: 20px; left: 20px; z-index: 900;";
 
     button.addEventListener("click", async () => {
       const permission = await Notification.requestPermission();
       if (permission === "granted") {
         button.remove();
-        show("تم تفعيل الإشعارات", "", "enabled");
+        show(t("enabledTitle"), "", "enabled");
         check();
       } else {
-        alert("الإشعارات مقفولة. افتحها من علامة القفل جنب عنوان الموقع.");
+        alert(t("blockedAlert"));
       }
     });
 
@@ -35,13 +77,19 @@
 
   function show(title, body, tag) {
     try {
-      const notification = new Notification(title, { body, tag, dir: "rtl", lang: "ar" });
+      const lang = currentLang();
+      const notification = new Notification(title, {
+        body,
+        tag,
+        dir: lang === "en" ? "ltr" : "rtl",
+        lang
+      });
       notification.onclick = () => {
         window.focus();
         notification.close();
       };
     } catch (error) {
-      console.warn("المتصفح ده مش بيدعم الإشعارات بالطريقة دي:", error);
+      console.warn(t("unsupportedWarn"), error);
     }
   }
 
@@ -59,7 +107,7 @@
     try {
       localStorage.setItem(key, JSON.stringify([...seen].slice(-500)));
     } catch (error) {
-      console.warn("تعذر حفظ الإشعارات المعروضة:", error);
+      console.warn(t("saveWarn"), error);
     }
   }
 
@@ -82,16 +130,16 @@
     );
     // المدير مش محتاج إشعار بالتنبيهات اللي هو بعتها للموظفين
     const notes = allNotes.filter(
-      (note) => note.employee_id === adminId || note.message.includes("حد التنبيه")
+      (note) => note.employee_id === adminId || String(note.message || "").includes("حد التنبيه")
     );
 
     return [
       ...pending.map((leave) => ({
         key: `leave:${leave.id}`,
-        title: "طلب إجازة جديد",
-        body: `${leave.employees?.full_name || "موظف"}: ${leave.days_count} يوم من ${leave.start_date || "-"}`
+        title: t("newLeaveTitle"),
+        body: `${leave.employees?.full_name || t("defaultEmployee")}: ${leave.days_count} ${t("dayUnit")} ${t("fromPrefix")} ${leave.start_date || "-"}`
       })),
-      ...notes.map((note) => ({ key: `note:${note.id}`, title: "تنبيه", body: note.message }))
+      ...notes.map((note) => ({ key: `note:${note.id}`, title: t("alertTitle"), body: note.message }))
     ];
   }
 
@@ -114,11 +162,11 @@
     );
 
     return [
-      ...notes.map((note) => ({ key: `note:${note.id}`, title: "تنبيه", body: note.message })),
+      ...notes.map((note) => ({ key: `note:${note.id}`, title: t("alertTitle"), body: note.message })),
       ...decided.map((leave) => ({
         key: `leave:${leave.id}:${leave.status}`,
-        title: leave.status === "approved" ? "تم قبول إجازتك" : "تم رفض إجازتك",
-        body: `${leave.days_count} يوم من ${leave.start_date || "-"}`
+        title: leave.status === "approved" ? t("approvedTitle") : t("rejectedTitle"),
+        body: `${leave.days_count} ${t("dayUnit")} ${t("fromPrefix")} ${leave.start_date || "-"}`
       }))
     ];
   }
@@ -165,7 +213,7 @@
 
       saveSeen(storageKey, seen);
     } catch (error) {
-      console.warn("تعذر فحص الإشعارات:", error.message);
+      console.warn(t("checkWarn"), error.message);
     } finally {
       checking = false;
     }
