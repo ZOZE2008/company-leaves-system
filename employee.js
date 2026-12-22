@@ -570,7 +570,7 @@ async function loadEvaluations(employeeId) {
   document.documentElement.dir = isEn ? "ltr" : "rtl";
   document.title = "HRHUB.OUST";
 
-  document.getElementById("langArBtn")?.classList.toggle("active", !lisEn);
+  document.getElementById("langArBtn")?.classList.toggle("active", ! isEn);
   document.getElementById("langEnBtn")?.classList.toggle("active", isEn);
 
   document.querySelectorAll("[data-i18n]").forEach((el) => {
