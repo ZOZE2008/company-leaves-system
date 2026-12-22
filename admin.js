@@ -20,6 +20,7 @@ let currentCompanySettingsId = 1;
 let selectedEvalMonth = new Date().getMonth() + 1;
 let monthlyEvaluationsMap = {};
 let monthlyBonuses = [];
+let monthlyDeductions = [];
 
 let companySettings = {
   company_name: "الشركة",
@@ -244,6 +245,7 @@ async function loadAdminDashboard() {
     evaluation_bonus_mode: e.evaluation_bonus_mode || "grade_mapped"
   }));
 
+  await loadMonthlyDeductions();
   await loadMonthlyBonuses();
   await loadMonthlyEvaluations(new Date().getFullYear());
   populateEvalMonthSelector();
@@ -492,6 +494,15 @@ async function saveAllVisibleEvaluations() {
   try {
     const rows = Array.from(document.querySelectorAll("#employeesTableBody tr"));
     for (const tr of rows) {
+      const input = tr.querySelector(".deduction-input");
+      const owner = employeesList.find((e) => String(e.id) === String(tr.dataset.employeeId));
+      if (!input || !owner || input.value === input.defaultValue) continue;
+      const failure = await persistDeduction(owner, monthNum, input.value);
+      if (failure) failures.push(failure);
+    }
+    await loadMonthlyDeductions();
+
+    for (const tr of rows) {
       const empId = tr.dataset.employeeId;
       const emp = employeesList.find((e) => String(e.id) === String(empId));
       if (!emp) continue;
@@ -522,7 +533,7 @@ async function saveAllVisibleEvaluations() {
         "\n\nافتح Console (F12) لتفاصيل أكتر."
       );
     } else {
-      alert("تم حفظ التقييمات وإعدادات البونص بنجاح.");
+      alert("تم حفظ التقييمات والبونص والخصم بنجاح.");
     }
   } finally {
     if (saveBtn) saveBtn.disabled = false;
@@ -569,7 +580,7 @@ async function clearAllBonusesForSelectedMonth() {
 }
 
 // ---------- حساب الشارات والنسب المئوية والراتب الصافي ----------
-function calculateEmployeeStats(emp) {
+function calculateEmployeeStats(emp, month = selectedEvalMonth || (new Date().getMonth() + 1)) {
   const baseSalary = Number(emp.base_salary) || 0;
   const totalAnnualDays = Number(emp.total_annual_days) || 0;
   const usedDays = Number(emp.used_days) || 0;
@@ -587,19 +598,16 @@ function calculateEmployeeStats(emp) {
   const remainingPct = totalAnnualDays > 0
     ? Number(((effectiveRemainingDays / totalAnnualDays) * 100).toFixed(1))
     : 0;
-  const dailyRate = baseSalary / 30;
 
-  let deduction = 0;
+  const deduction = getDeduction(emp.id, month);
   const bonus = Number(emp.manual_bonus) || 0;
   const badges = [];
 
-  if (effectiveRemainingDays < 0) {
-    deduction = Math.abs(effectiveRemainingDays) * dailyRate;
-  }
-
   const bonusEligible = effectiveRemainingDays >= 0 && remainingPct > bonusMinPct;
 
-  if (totalAnnualDays > 0 && effectiveUsedDays / totalAnnualDays * 100 >= warningLimitDays && !bonusEligible) {
+  if (effectiveRemainingDays < 0) {
+    badges.push(`تجاوز الرصيد (${Math.abs(effectiveRemainingDays)} يوم)`);
+  } else if (totalAnnualDays > 0 && effectiveUsedDays / totalAnnualDays * 100 >= warningLimitDays && !bonusEligible) {
     badges.push(`تجاوز حد التنبيه (المتبقي ${remainingPct}%)`);
   }
 
@@ -620,6 +628,7 @@ function calculateEmployeeStats(emp) {
     effectiveRemainingDays,
     remainingPct,
     yearProgress,
+    deduction,
     netSalary: netSalary.toFixed(2)
   };
 }
@@ -647,7 +656,7 @@ function renderEmployeesTable() {
     const badgesHtml = stats.badges.map((badge) => {
       let badgeClass = "status-yellow";
       if (badge.includes("مؤهل للبونص")) badgeClass = "status-green";
-      else if (badge.includes("تجاوز حد التنبيه")) badgeClass = "status-red";
+      else if (badge.includes("تجاوز حد التنبيه") || badge.includes("تجاوز الرصيد")) badgeClass = "status-red";
       return `<span class="status-badge ${badgeClass}">${escapeHtml(badge)}</span>`;
     }).join(" ");
 
@@ -658,9 +667,17 @@ function renderEmployeesTable() {
       <td>${escapeHtml(emp.job_title || "-")}</td>
       <td>${Number(emp.total_annual_days) || 0}</td>
       <td>${stats.effectiveUsedDays}</td>
+      <td>${Number(((Number(emp.total_annual_days) || 0) - (Number(emp.used_days) || 0)).toFixed(2))}</td>
       <td>${stats.effectiveRemainingDays} (${stats.remainingPct}%)</td>
       <td>${Number(emp.permission_hours) || 0}</td>
       <td>${(Number(emp.base_salary) || 0).toFixed(2)}</td>
+      <td>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <span style="white-space: nowrap; font-weight: 700;">خصم ${escapeHtml(monthLabel)}:</span>
+          <input type="number" class="deduction-input" min="0" step="0.01" value="${stats.deduction}" aria-label="خصم ${escapeHtml(monthLabel)}" style="width: 90px; padding: 6px;" />
+          <button type="button" class="btn btn-sm deduction-save">حفظ</button>
+        </div>
+      </td>
       <td>${stats.netSalary}</td>
       <td>${escapeHtml(modeLabel)}</td>
       <td>
@@ -680,10 +697,14 @@ function renderEmployeesTable() {
           <span class="status-badge status-green" style="white-space: nowrap;">
             بونص ${escapeHtml(monthLabel)}: ${monthBonusVal.toFixed(0)} ج
           </span>
+          ${stats.deduction > 0 ? `<span class="status-badge status-red" style="white-space: nowrap;">خصم ${escapeHtml(monthLabel)}: ${stats.deduction} ج</span>` : ""}
         </div>
       </td>
       <td>${badgesHtml}</td>
     `;
+
+    tr.querySelector(".deduction-save").addEventListener("click", () =>
+      saveDeduction(emp, monthNum, tr.querySelector(".deduction-input").value));
 
     const evalInput = tr.querySelector(".monthly-eval-input");
     const modeSelect = tr.querySelector(".monthly-eval-mode");
@@ -823,6 +844,51 @@ async function setMonthlyBonus(employeeId, year, month, amount, publish) {
   }
 
   return true;
+}
+
+// ---------- الخصم اليدوي (لكل شهر لوحده) ----------
+async function loadMonthlyDeductions() {
+  const { data, error } = await db
+    .from("monthly_deductions")
+    .select("employee_id, month, amount")
+    .eq("year", new Date().getFullYear());
+
+  if (error) console.error("تعذر جلب الخصومات:", error.message);
+  monthlyDeductions = data || [];
+}
+
+function getDeduction(empId, month) {
+  const record = monthlyDeductions.find((d) => d.employee_id === empId && Number(d.month) === Number(month));
+  return Number(record?.amount) || 0;
+}
+
+// بترجع رسالة الخطأ، أو null لو الحفظ نجح
+async function persistDeduction(emp, month, rawValue) {
+  const amount = Number(rawValue);
+  if (rawValue === "" || !Number.isFinite(amount) || amount < 0) {
+    return `${emp.full_name}: اكتب مبلغ خصم صحيح (صفر لإلغاء الخصم)`;
+  }
+
+  const { error } = await db
+    .from("monthly_deductions")
+    .upsert(
+      { employee_id: emp.id, year: new Date().getFullYear(), month, amount },
+      { onConflict: "employee_id,year,month" }
+    );
+
+  if (error) return `${emp.full_name}: الخصم متحفظش: ${error.message}`;
+
+  if (amount > 0) {
+    const reason = calculateEmployeeStats(emp).effectiveRemainingDays < 0 ? "تجاوزت رصيد الإجازات، و" : "";
+    await notifyEmployee(emp.id, `${reason}تم خصم ${amount} جنيه من مرتب شهر ${MONTH_NAMES[month - 1]}`);
+  }
+  return null;
+}
+
+async function saveDeduction(emp, month, rawValue) {
+  const failure = await persistDeduction(emp, month, rawValue);
+  alert(failure || "تم حفظ الخصم");
+  if (!failure) await loadAdminDashboard();
 }
 
 // ---------- تنبيهات المدير للموظف وتنبيهات الاجتماعات ----------
@@ -1408,6 +1474,7 @@ async function exportEmployeesCSV() {
     "hours_per_leave_day",
     "manual_bonus",
     "max_permission_hours",
+    "manual_deduction",
     ...MONTH_NAMES.map((month) => `إجازات ${month} ${year}`),
     "الوظيفة",
     ...MONTH_NAMES.map((month) => `مرتب ${month} ${year}`)
@@ -1425,6 +1492,7 @@ async function exportEmployeesCSV() {
     numOr(companySettings.hours_per_leave_day, 8),
     Number(emp.manual_bonus ?? 0),
     numOr(companySettings.max_permission_hours, 5),
+    getDeduction(emp.id, new Date().getMonth() + 1),
     ...(monthly[emp.id] || Array(12).fill(0)),
     protectCsvText(emp.job_title).replace(/[",\r\n]/g, " "),
     ...monthlySalaries(emp, salaryHistory, year)
@@ -1528,6 +1596,7 @@ async function exportEmployeesExcel() {
   try {
     monthly = await fetchMonthlyLeaves(year);
     salaryHistory = await fetchSalaryHistory();
+    await loadMonthlyDeductions();
     await loadMonthlyBonuses();
     await loadMonthlyEvaluations(year);
   } catch (error) {
@@ -1547,8 +1616,10 @@ async function exportEmployeesExcel() {
     "الرصيد الكلي",
     "المستهلك",
     "المتبقي",
-    "خصم الإجازات (بدون ساعات)",
-    "خصم الإجازات (بعد الساعات)",
+    ...MONTH_NAMES.map((m) => `خصم ${m} ${year} (جنيه)`),
+    "إجمالي الخصم (جنيه)",
+    "أيام التجاوز (بدون ساعات)",
+    "أيام التجاوز (بعد الساعات)",
     "ساعات الأذونات",
     "إنذار الإجازات",
     ...monthlyEvalAndBonusHeaders,
@@ -1574,6 +1645,7 @@ async function exportEmployeesExcel() {
       ? Number(Math.abs(stats.effectiveRemainingDays).toFixed(2))
       : 0;
 
+    const totalDeduction = MONTH_NAMES.reduce((sum, _, i) => sum + getDeduction(emp.id, i + 1), 0);
     const evalAndBonusCells = [];
 
     MONTH_NAMES.forEach((_, i) => {
@@ -1596,6 +1668,11 @@ async function exportEmployeesExcel() {
       totalAnnualDays,
       stats.effectiveUsedDays,
       stats.effectiveRemainingDays,
+      ...MONTH_NAMES.map((_, i) => {
+        const value = getDeduction(emp.id, i + 1);
+        return value > 0 ? { value, style: 2 } : 0;
+      }),
+      totalDeduction > 0 ? { value: totalDeduction, style: 2 } : 0,
       leaveDeductionDaysWithoutHours,
       leaveDeductionDaysAfterHours,
       Number(emp.permission_hours ?? 0),

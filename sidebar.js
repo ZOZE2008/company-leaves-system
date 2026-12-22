@@ -324,7 +324,7 @@
     const rows = tbody ? Array.from(tbody.querySelectorAll("tr")) : [];
     const dataRows = rows.filter((tr) => {
       const tds = tr.querySelectorAll("td");
-      if (tds.length < 7) return false;
+      if (tds.length < 10) return false;
       const colSpan = tds[0]?.getAttribute("colspan");
       return !colSpan;
     });
@@ -334,8 +334,8 @@
 
     dataRows.forEach((tr) => {
       const tds = tr.querySelectorAll("td");
-      baseSum += parseNumberFromCell(tds[6]);
-      netSum += parseNumberFromCell(tds[7]);
+      baseSum += parseNumberFromCell(tds[7]);
+      netSum += parseNumberFromCell(tds[9]);
     });
 
     if (statEmpCountEl) statEmpCountEl.textContent = String(dataRows.length);

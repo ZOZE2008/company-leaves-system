@@ -141,8 +141,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 effectiveBalanceEl.textContent = `${effectiveRemaining} يوم (${remainingPct}%)`;
             }
 
-            const dailyRate = baseSalary / 30;
-
             const today = new Date();
             const { data: monthBonus } = await sb
                 .from("monthly_bonuses")
@@ -153,23 +151,31 @@ document.addEventListener("DOMContentLoaded", async () => {
                 .eq("published", true)
                 .maybeSingle();
             const bonus = Number(monthBonus?.amount) || 0;
-            let deduction = 0;
+            const { data: monthDeduction } = await sb
+                .from("monthly_deductions")
+                .select("amount")
+                .eq("employee_id", emp.id)
+                .eq("year", today.getFullYear())
+                .eq("month", today.getMonth() + 1)
+                .maybeSingle();
+            const deduction = Number(monthDeduction?.amount) || 0;
             let status = "غير مؤهل للبونص حالياً";
 
             const eligible = effectiveRemaining >= 0 && remainingPct > bonusMinPct;
-
-            if (effectiveRemaining < 0) {
-                deduction = Math.abs(effectiveRemaining) * dailyRate;
-            }
 
             if (eligible) {
                 status = `مؤهل للبونص - المتبقي: ${effectiveRemaining} يوم (${remainingPct}%)`;
             }
 
             if (effectiveRemaining < 0) {
-                usageWarning = "تنبيه: تجاوزت رصيد الإجازات، وسيتم خصم مالي";
+                status = `تجاوز الرصيد (${Math.abs(effectiveRemaining)} يوم)`;
+                usageWarning = "تنبيه: تجاوزت رصيد الإجازات";
             } else if (!eligible && usedPct >= warningLimitPct) {
                 usageWarning = `تنبيه: وصلت نسبة استهلاكك إلى ${usedPct}% (حد التنبيه: ${warningLimitPct}%) - المتبقي: ${effectiveRemaining} يوم`;
+            }
+
+            if (deduction > 0) {
+                status += ` | خصم الشهر: ${deduction.toFixed(2)} جنيه`;
             }
 
             const netSalary = baseSalary + bonus - deduction;
