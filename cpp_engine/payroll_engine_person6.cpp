@@ -3,8 +3,10 @@
 #include <sstream>
 #include <vector>
 #include <string>
+#include <stdexcept>
 #include <iomanip>
 #include <algorithm>
+#include <cmath>
 using namespace std;
 
 struct Employee {
@@ -31,6 +33,12 @@ static string trim(const string& s) {
     return s.substr(start, end - start + 1);
 }
 
+// تقريب مطابق لحسابات admin.js
+static double roundTo(double value, int decimals) {
+    double factor = pow(10.0, decimals);
+    return round(value * factor) / factor;
+}
+
 int main() {
     Settings settings;
 
@@ -53,22 +61,22 @@ int main() {
             string item;
             Employee emp;
 
-            if (!getline(ss, item, ',')) continue;
+            if (!getline(ss, item, ',')) throw invalid_argument("missing column");
             emp.id = trim(item);
 
-            if (!getline(ss, item, ',')) continue;
+            if (!getline(ss, item, ',')) throw invalid_argument("missing column");
             emp.name = trim(item);
 
-            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            if (!getline(ss, item, ',') || trim(item).empty()) throw invalid_argument("missing value");
             emp.baseSalary = stod(trim(item));
 
-            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            if (!getline(ss, item, ',') || trim(item).empty()) throw invalid_argument("missing value");
             emp.totalAnnualDays = stod(trim(item));
 
-            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            if (!getline(ss, item, ',') || trim(item).empty()) throw invalid_argument("missing value");
             emp.usedDays = stod(trim(item));
 
-            if (!getline(ss, item, ',') || trim(item).empty()) continue;
+            if (!getline(ss, item, ',') || trim(item).empty()) throw invalid_argument("missing value");
             emp.permissionHours = stod(trim(item));
 
             // الأعمدة 7 إلى 11 مطابقة لترتيب exportEmployeesCSV في admin.js:
@@ -108,6 +116,11 @@ int main() {
          << "% remaining days | Max allowed permission hours: " << settings.maxPermissionHours << endl;
 
     ofstream reportFile("payroll_report.csv");
+    if (!reportFile.is_open()) {
+        cout << "Error: cannot write payroll_report.csv (close it if it is open in Excel)" << endl;
+        return 1;
+    }
+    reportFile << "\xEF\xBB\xBF"; // BOM حتى يظهر العربي صحيحاً في Excel
     reportFile << "ID,Name,Base_Salary,Effective_Used_Days,Remaining_Days,Bonus,Deduction,Net_Salary,Status\n";
 
     double totalPayroll = 0.0;
@@ -118,10 +131,10 @@ int main() {
 
         double excessHours = max(0.0, emp.permissionHours - settings.maxPermissionHours);
         double extraDays = excessHours / settings.hoursPerLeaveDay;
-        double effectiveUsed = emp.usedDays + extraDays;
-        double remaining = emp.totalAnnualDays - effectiveUsed;
+        double effectiveUsed = roundTo(emp.usedDays + extraDays, 2);
+        double remaining = roundTo(emp.totalAnnualDays - effectiveUsed, 2);
         double remainingPct = (emp.totalAnnualDays > 0.0)
-            ? (remaining / emp.totalAnnualDays) * 100.0
+            ? roundTo((remaining / emp.totalAnnualDays) * 100.0, 1)
             : 0.0;
 
         double dailyRate = emp.baseSalary / 30.0;
@@ -129,17 +142,17 @@ int main() {
         double deduction = 0.0;
         string status;
 
-        // أولوية الفحص: تجاوز الرصيد أولاً، ثم الإنذار، ثم أهلية البونص بالنسبة المئوية
+        // أولوية الفحص مثل admin.js: تجاوز الرصيد، ثم أهلية البونص، ثم الإنذار
         if (remaining < 0.0) {
             deduction = (-remaining) * dailyRate;
             status = "Deduction (exceeded balance)";
             warningCount++;
-       } else if (emp.totalAnnualDays > 0 && effectiveUsed / emp.totalAnnualDays * 100 >= settings.warningLimitDays) {
-            status = "Warning (high usage)";
-            warningCount++;
         } else if (remainingPct > settings.bonusMinRemainingPct) {
             status = "Bonus eligible";
             bonusWinners++;
+        } else if (emp.totalAnnualDays > 0 && effectiveUsed / emp.totalAnnualDays * 100 >= settings.warningLimitDays) {
+            status = "Warning (high usage)";
+            warningCount++;
         } else {
             status = "Normal";
         }
