@@ -8,37 +8,39 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
   <style>
-    :root {
-      --bg-top: #04080f;
-      --bg-bottom: #071224;
-      --accent-main: #2563eb;
-      --accent-bright: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.32);
-      --beam-start: rgba(56, 189, 248, 0.3);
-      --beam-end: rgba(56, 189, 248, 0);
-      --card-surface: rgba(8, 15, 28, 0.93);
-      --card-line: rgba(56, 189, 248, 0.25);
-      --field-bg: rgba(15, 23, 42, 0.92);
-      --field-line: rgba(148, 163, 184, 0.35);
+           :root {
+      --bg-top: #031416;
+      --bg-bottom: #06292c;
+      --accent-main: #085056;
+      --accent-bright: #c7a24f;
+      --accent-glow: rgba(20, 163, 174, 0.28);
+      --card-surface: rgba(4, 27, 30, 0.94);
+      --card-line: rgba(199, 162, 79, 0.35);
+      --field-bg: rgba(8, 45, 49, 0.92);
+      --field-line: rgba(199, 162, 79, 0.3);
       --silver-accent: rgba(248, 250, 252, 0.35);
       --silver-glow: rgba(226, 232, 240, 0.12);
       --text-primary: #f8fafc;
       --text-muted: #94a3b8;
+      --lamp-color: #c7a24f;
+      --beam-start: rgba(20, 163, 174, 0.42);
+      --beam-end: rgba(20, 163, 174, 0);
     }
 
     body.lamp-green-mode {
-      --bg-top: #030d0c;
-      --bg-bottom: #061d1a;
-      --accent-main: #059669;
-      --accent-bright: #2dd4bf;
-      --accent-glow: rgba(45, 212, 191, 0.36);
-      --beam-start: rgba(45, 212, 191, 0.32);
-      --beam-end: rgba(45, 212, 191, 0);
-      --card-surface: rgba(6, 19, 18, 0.94);
-      --card-line: rgba(45, 212, 191, 0.3);
-      --field-bg: rgba(11, 31, 29, 0.92);
-      --field-line: rgba(94, 234, 212, 0.3);
+      --bg-top: #04080f;
+      --bg-bottom: #071224;
+      --accent-main: #2563eb;
+      --accent-glow: rgba(56, 189, 248, 0.32);
+      --card-surface: rgba(8, 15, 28, 0.93);
+      --field-bg: rgba(15, 23, 42, 0.92);
+      --beam-start: rgba(56, 189, 248, 0.36);
+      --beam-end: rgba(56, 189, 248, 0);
     }
+
+    body.lamp-error-mode #deskLampSvg { --lamp-color: #f87171; }
+
+    #cordHitbox { user-select: none; -webkit-user-select: none; }
 
     body.lamp-error-mode {
       --bg-top: #140507;
@@ -178,12 +180,12 @@
     }
 
     .lamp-stroke-accent {
-      stroke: var(--accent-bright);
+          stroke: var(--lamp-color);
       transition: stroke 0.35s ease;
     }
 
     .lamp-fill-accent {
-      fill: var(--accent-bright);
+         fill: var(--lamp-color);
       transition: fill 0.35s ease;
     }
 
@@ -499,8 +501,8 @@
           signupBtn: "إنشاء الحساب",
           switchToSignup: "إنشاء حساب موظف جديد",
           switchToLogin: "العودة إلى تسجيل الدخول",
-          pullToSignup: "اسحب الحبل للتحويل للأخضر وإنشاء حساب",
-          pullToLogin: "اسحب الحبل للتحويل للأزرق وتسجيل الدخول",
+                   pullToSignup: "اسحب الحبل للتحويل للأزرق وإنشاء حساب",
+          pullToLogin: "اسحب الحبل للتحويل للأخضر وتسجيل الدخول",
           missing: "يرجى إدخال البريد الإلكتروني وكلمة المرور.",
           creating: "جاري إنشاء الحساب...",
           failed: "تعذر إنشاء الحساب.",
