@@ -563,5 +563,25 @@ async function loadEvaluations(employeeId) {
         gradeCell.appendChild(badge);
     });
 
-    wrap.appendChild(table);
+      wrap.appendChild(table);
 }
+
+function setLanguage(lang) {
+  const isEn = lang === "en";
+  document.documentElement.lang = isEn ? "en" : "ar";
+  document.documentElement.dir = isEn ? "ltr" : "rtl";
+  document.title = "HRHUB.OUST";
+
+  document.getElementById("langArBtn")?.classList.toggle("active", ! isEn);
+  document.getElementById("langEnBtn")?.classList.toggle("active", isEn);
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key && !key.startsWith("db.") && !key.startsWith("notif.") && typeof tx === "function") {
+      el.textContent = tx(key, lang);
+    }
+  });
+}
+
+document.getElementById("langArBtn")?.addEventListener("click", () => setLanguage("ar"));
+document.getElementById("langEnBtn")?.addEventListener("click", () => setLanguage("en"));
