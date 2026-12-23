@@ -11,7 +11,7 @@
 
   const i18n = {
     ar: {
-      enableBtn: "🔔 تفعيل الإشعارات",
+      enableBtn: "تفعيل الإشعارات",
       enabledTitle: "تم تفعيل الإشعارات",
       blockedAlert: "الإشعارات مقفولة. افتحها من علامة القفل جنب عنوان الموقع.",
       unsupportedWarn: "المتصفح ده مش بيدعم الإشعارات بالطريقة دي:",
@@ -26,7 +26,7 @@
       rejectedTitle: "تم رفض إجازتك"
     },
     en: {
-      enableBtn: "🔔 Enable Notifications",
+      enableBtn: "Enable Notifications",
       enabledTitle: "Notifications Enabled",
       blockedAlert: "Notifications are blocked. Enable them from the lock icon next to the URL.",
       unsupportedWarn: "This browser does not support notifications in this way:",
@@ -57,7 +57,7 @@
 
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-approve";
+    button.className = "btn btn-approve icon-bell";
     button.textContent = t("enableBtn");
     button.style.cssText = "position: fixed; bottom: 20px; left: 20px; z-index: 900;";
 

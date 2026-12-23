@@ -323,7 +323,7 @@ async function loadNotifications(employeeId) {
     const heading = document.querySelector("#notifications-box h2");
     if (heading) {
         heading.textContent =
-            "🔔 التنبيهات (" + list.filter(n => !n.is_read).length + " غير مقروء)";
+            "التنبيهات (" + list.filter(n => !n.is_read).length + " غير مقروء)";
     }
 
     const buildItem = (notification) => {
